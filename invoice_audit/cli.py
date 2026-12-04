@@ -1,0 +1,90 @@
+"""命令行入口：python -m invoice_audit.cli --input data/samples/normal.json"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import List, Optional
+
+from .agent import AuditAgent
+from .report import short_summary, to_json, to_markdown
+from .rules import DEFAULT_MAX_AGE_DAYS
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_INPUT = ROOT / "data" / "samples" / "normal.json"
+
+
+def _collect(path: Path) -> List[Path]:
+    if path.is_dir():
+        return sorted(path.glob("*.json"))
+    return [path]
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="invoice-audit",
+        description="可解释的 AI 报销票据审核 Agent",
+    )
+    parser.add_argument("--input", default=str(DEFAULT_INPUT), help="票据 JSON 文件或目录")
+    parser.add_argument("--format", choices=("md", "json"), default="md", help="输出格式")
+    parser.add_argument("--out", default="", help="输出目录；不填则打印到终端")
+    parser.add_argument("--llm", action="store_true", help="启用 OpenAI 兼容模型抽取")
+    parser.add_argument("--policy", default="", help="自定义制度 Markdown 路径")
+    parser.add_argument("--history", default="", help="自定义历史票据指纹文件")
+    parser.add_argument("--max-age-days", type=int, default=DEFAULT_MAX_AGE_DAYS, help="报销时效（天）")
+    parser.add_argument("--demo", action="store_true", help="依次跑全部样本并打印一行结论")
+    return parser
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8")
+        except (OSError, ValueError):
+            pass
+
+    args = build_parser().parse_args(argv)
+    input_path = ROOT / "data" / "samples" if args.demo else Path(args.input)
+    files = _collect(input_path)
+    if not files:
+        print("未找到票据样本：%s" % input_path)
+        return 1
+
+    agent = AuditAgent(
+        use_llm=args.llm,
+        policy_path=args.policy or None,
+        history_path=args.history or None,
+        max_age_days=args.max_age_days,
+    )
+    out_dir = Path(args.out) if args.out else None
+    if out_dir:
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+    for file_path in files:
+        try:
+            payload = json.loads(file_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            print("跳过 %s：%s" % (file_path.name, exc))
+            continue
+        payload.setdefault("source", file_path.name)
+        report = agent.audit(payload)
+
+        if args.demo:
+            print(short_summary(report))
+            continue
+
+        text = to_json(report) if args.format == "json" else to_markdown(report)
+        if out_dir:
+            suffix = ".json" if args.format == "json" else ".md"
+            target = out_dir / (file_path.stem + suffix)
+            target.write_text(text, encoding="utf-8")
+            print("[写入] %s" % target)
+        else:
+            print(text)
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

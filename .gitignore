@@ -1,0 +1,28 @@
+# 本地密钥与配置，禁止提交
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.*
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+build/
+dist/
+
+# 运行产物
+reports/*.md
+reports/*.json
+!reports/.gitkeep
+
+# 编辑器与系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
