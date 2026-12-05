@@ -17,6 +17,12 @@
 | `GET /api/samples` | 页面下拉框的样本列表 | 可选 |
 | `GET /api/invoices` | 后端待审单据列表（页面显示「拉取后端票据」按钮） | 可选 |
 | `POST /api/reset` | 清空查重指纹，方便反复演示 | 可选 |
+| `POST /api/rag/ask` | 制度问答，返回答案与引用片段 | 可选 |
+| `GET /api/workflows` | 可配置流程定义列表 | 可选 |
+| `POST /api/workflow/run` | 按流程审核，返回执行轨迹 | 可选 |
+| `POST /api/workflow/resume` | 恢复暂停在人工复核的流程 | 可选 |
+| `GET /api/workflow/runs/{run_id}` | 查询流程状态 | 可选 |
+| `GET` / `POST /api/mode` | 查看 / 切换规则与 AI 抽取模式 | 可选 |
 
 页面在 `health` 返回的 `endpoints` 里看到 `invoices` / `reset` 才会显示对应按钮，因此可选接口可以按需逐步实现。
 
@@ -44,6 +50,9 @@
   "version": "1.0.0",
   "contract": "v1",
   "cors": true,
+  "capabilities": ["rules", "rag", "workflow", "llm-optional"],
+  "ai_mode": "rules",
+  "rag": {"embedder": "local-hash", "chunks": 21},
   "endpoints": {
     "health": "GET /api/health",
     "samples": "GET /api/samples",
@@ -147,6 +156,46 @@
 ### `POST /api/reset`
 
 返回 `{"status": "reset"}` 即可。
+
+## 三·补充：AI 能力接口（v1 的可选扩展）
+
+这些接口由本仓库的 AI 服务提供，**核心 v1 接口保持不变**。页面下方的「AI 能力演示」区域会调用它们；外部系统只实现前两个必需接口也完全能用。
+
+### `POST /api/rag/ask`
+
+请求 `{"question": "餐饮费超额怎么办？", "use_llm": false}`，响应：
+
+```json
+{
+  "answer": "检索到以下相关条款…",
+  "sources": [{"chunk_id": "expense_policy#01", "title": "expense policy", "section": "P-001 餐饮招待费额度", "text": "…", "score": 0.42}],
+  "mode": "extractive",
+  "embedder": "local-hash"
+}
+```
+
+`sources` 是可溯源的原文片段。`mode` 为 `extractive`（抽取式回答）或 `llm`（生成式回答），模型不可用会退回抽取式。默认 `local-hash` 是零依赖的词面向量；配置密钥后切到 `openai-embeddings` 才有语义检索。
+
+### 工作流接口
+
+| 接口 | 说明 |
+| --- | --- |
+| `GET /api/workflows` | 返回 `{"workflows":[{"id","name","version","nodes","entry"}]}` |
+| `POST /api/workflow/run` | 请求 `{"raw_text":"…","workflow_id":"expense-review","source":"…"}` |
+| `POST /api/workflow/resume` | 请求 `{"run_id":"…","decision":"approve\|reject","note":"…"}` |
+| `GET /api/workflow/runs/{run_id}` | 查询某次流程状态 |
+
+`run` 的响应含 `run_id`、`status`（`completed` / `paused`）、`verdict`、`trace`（逐节点的 label、type、status、duration_ms、summary、detail）、`rag_hits`、`explanation` 和 `receipt`。`status == "paused"` 表示停在人工复核节点，用 `resume` 继续。
+
+流程定义放在 `data/workflows/*.json`，节点类型有 `extract`、`rules`、`decide`、`rag`、`explain`、`condition`、`human_review`、`callback`。新增节点类型只需在 `WorkflowEngine.handlers` 注册一个处理函数。
+
+### `GET` / `POST /api/mode`
+
+`GET` 返回 `{"use_llm":false,"ai_mode":"rules","rag_embedder":"local-hash","rag_chunks":21,"business_sink":"mock-business"}`；`POST {"use_llm": true}` 切换抽取模式（会重建向量索引与流程引擎）。没配模型密钥时自动回退到正则，报告里标注 `regex-fallback`。
+
+### 业务系统回写
+
+工作流最后一个 `callback` 节点把结论 POST 到环境变量 `INVOICE_BUSINESS_CALLBACK_URL`。不配置时用内存 sink；换成真实系统只需实现 `POST /api/callback`，形状见 [`adapters/README.md`](../adapters/README.md)。Java / Activiti 侧的接法见 [`docs/activiti-integration.md`](activiti-integration.md)。
 
 ## 四、用 curl 自测
 

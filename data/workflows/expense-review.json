@@ -1,0 +1,20 @@
+{
+  "id": "expense-review",
+  "name": "报销智能审核（含人工复核）",
+  "version": "1.0",
+  "entry": "extract",
+  "nodes": {
+    "extract": {"type": "extract", "label": "字段抽取", "next": "rules"},
+    "rules": {"type": "rules", "label": "8 条规则校验", "next": "decide"},
+    "decide": {"type": "decide", "label": "结论判定", "next": "rag"},
+    "rag": {"type": "rag", "label": "制度文档 RAG 检索", "next": "explain"},
+    "explain": {"type": "explain", "label": "生成审核说明", "next": "branch"},
+    "branch": {
+      "type": "condition",
+      "label": "按结论分支",
+      "branches": {"pass": "callback", "review": "human", "reject": "callback"}
+    },
+    "human": {"type": "human_review", "label": "人工复核", "next": "callback"},
+    "callback": {"type": "callback", "label": "回写业务系统"}
+  }
+}

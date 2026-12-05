@@ -1,0 +1,13 @@
+{
+  "id": "quick-review",
+  "name": "快速自动审核（不设人工节点）",
+  "version": "1.0",
+  "entry": "extract",
+  "nodes": {
+    "extract": {"type": "extract", "label": "字段抽取", "next": "rules"},
+    "rules": {"type": "rules", "label": "8 条规则校验", "next": "decide"},
+    "decide": {"type": "decide", "label": "结论判定", "next": "rag"},
+    "rag": {"type": "rag", "label": "制度文档 RAG 检索", "next": "callback"},
+    "callback": {"type": "callback", "label": "回写业务系统"}
+  }
+}

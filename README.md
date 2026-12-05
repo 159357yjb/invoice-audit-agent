@@ -1,31 +1,37 @@
 # invoice-audit-agent
 
-用 LLM + 规则引擎自动审核报销发票的轻量 Agent：从票据文本抽取结构化字段，校验金额、税率、时效、税号与重复报销，再结合报销制度知识库给出**可解释**的审核报告。
+面向业财场景的**独立 AI 审核服务**：把报销票据文本变成结构化字段，用**确定性规则**校验金额、税率、时效、查重与制度额度，用 **RAG** 检索制度 / 合同 / 档案文档提供依据，用**可配置工作流**编排抽取、判定、人工复核与结果回写，最后产出可解释报告。
 
-项目关注的是一个通用的业财痛点：财务人员需要在大量票据中反复核对字段、查重和比对制度条文。这里把它拆成一条可插拔的流水线，方便替换成自己的 OCR、视觉大模型或向量数据库。
+它被设计成一层可插拔的 AI 能力：既能通过 REST 契约接入真实业务系统（原系统只需在审批流里加一个服务节点），也能用合成数据的模拟系统独立跑通、单独发 GitHub。
 
-> 本仓库所有发票样本、公司名称、税号、报销制度条文均为**虚构的合成数据**，不涉及任何真实主体或业务系统。
+> 本仓库所有票据、公司名称、税号、制度与合同条文均为**虚构合成数据**；不包含任何真实业务系统的代码、表结构、地址或账号。
 
-## 为什么值得单独做一个项目
+## 为什么这样设计
 
-- **不是又一个聊天机器人**：LLM 只负责「非结构化文本 → 结构化字段」，判定逻辑交给确定性规则，结果可复现、可测试、可审计。
-- **制度可追溯**：每条风险都会附上命中的制度条款原文，而不是笼统地说「可能不合规」。
-- **零依赖可运行**：核心链路只用 Python 标准库，克隆后不改任何配置即可跑通；接真实模型是可选增强。
+- **判定不交给模型**：LLM 只负责抽取与写说明，结论由 8 条可测试规则产生，可复现、可审计。
+- **RAG 有溯源**：制度问答与审核依据都返回原文片段和出处，不是黑盒生成。
+- **工作流可配置**：流程用 JSON 定义、节点可插拔；`review` 能停在人工复核节点，审批后继续回写。
+- **与真实系统解耦**：接口由契约 v1 定义，Java / Activiti 侧接法见 [activiti-integration.md](docs/activiti-integration.md)，原项目零代码搬移。
+- **零依赖可运行**：核心链路只用 Python 标准库，本地哈希向量即可跑 RAG；配密钥后自动切到真 embedding 与 LLM。
 
 ## 处理链路
 
 ```
-票据图片 / PDF
-   ↓  (可插拔：OCR / 视觉大模型 / 直接输入文本)
-原始文本 raw_text
-   ↓  RegexExtractor 或 LLMExtractor
-结构化 Invoice 对象
-   ↓  RuleEngine：必填 / 金额 / 税率 / 时效 / 税号 / 查重 / 额度
-   ↓  PolicyStore：检索命中的报销制度条款
-AuditReport：pass / review / reject + 逐条依据
+业务系统单据 / 票据文本
+   ↓  REST 契约 v1
+工作流引擎（JSON 流程定义）
+   ├─ extract    正则或 LLM 抽取字段
+   ├─ rules      8 条确定性规则
+   ├─ decide     pass / review / reject
+   ├─ rag        文档切片 → 向量检索 → 引用片段
+   ├─ explain    模板或 LLM 生成审核说明
+   ├─ condition  按结论分支（含人工复核暂停 / 恢复）
+   └─ callback   回写业务系统
+   ↓
+AuditReport + 执行轨迹 + 制度引用
 ```
 
-`RegexExtractor` 用于本地演示与回归测试；设置环境变量后自动切换为 `LLMExtractor`（OpenAI 兼容接口，用标准库 `urllib` 调用，不引入 SDK 依赖）。模型调用失败会自动回退到正则抽取，并在报告里标注。
+内置两个流程：`expense-review`（8 节点，`review` 停在人工复核）和 `quick-review`（5 节点，适合作为审批流里的一个自动节点）。
 
 ## 快速开始
 
@@ -38,14 +44,14 @@ python -m invoice_audit.cli --input data/samples/normal.json
 # 批量跑全部样本，输出 Markdown 报告到 reports/
 python -m invoice_audit.cli --input data/samples --format md --out reports
 
-# 输出 JSON，方便接入其他系统
-python -m invoice_audit.cli --input data/samples/duplicate.json --format json
-
 # 一键演示（依次跑 6 个样本并打印结论）
 python -m invoice_audit.cli --demo
 
-# 启动本地 Web 服务，页面可在本机或任意位置通过 Base URL 连接
-python -m invoice_audit.cli --serve
+# 启动 Web 页面与全部 API，浏览器打开 http://127.0.0.1:8000
+python -m invoice_audit.cli --serve --port 8000
+
+# 可选：另开一个终端启动模拟业务系统，接收工作流回写
+python adapters/mock_business_system.py
 ```
 
 运行测试：
@@ -54,60 +60,59 @@ python -m invoice_audit.cli --serve
 python -m unittest discover -s tests -v
 ```
 
-## 输出示例
+## Web 页面
 
-```
-# 票据审核报告 · REJECT
+`web/index.html` 是**自包含的单文件页面**，CSS、JS 和 6 个样本的真实审核结果全部内联，双击即可打开，不依赖服务、不联网。
 
-- 发票号码：02400210011100000002
-- 费用类别：meal
-- 价税合计：¥800.00
-- 审核结论：**拒绝报销**
+- 上半部分是票据审核：切换内置样本，看结论卡片、8 条检查明细和命中的制度条款。
+- 下半部分是 **AI 能力演示**：RAG 制度问答（附原文片段与出处）、工作流执行轨迹（节点、耗时、分支理由、回写回执）、规则 / AI 抽取模式切换，还能在流程暂停时点「通过 / 拒绝」完成人工复核。
+- 顶部「Base URL」可填任意后端地址，页面会自动探测；连不上时明确显示是网络问题、CORS 还是路径错误。
 
-> 共 8 项检查，2 项拦截、0 项告警，结论：拒绝报销。
-
-| 检查项 | 结果 | 说明 |
-| --- | --- | --- |
-| 必填字段 | 通过 | 关键字段齐全 |
-| 金额一致性 | 通过 | 754.72 + 45.28 = 800.00 |
-| 税率合理性 | 通过 | 推算税率 6.00%，落在常见税率内 |
-| 开票时效 | 通过 | 开票日期 2026-11-22，未超过 90 天 |
-| 纳税人识别号 | 通过 | 购销方税号格式正确 |
-| 重复报销 | 拦截 | 指纹 19bb190dc2bb0f0f 已存在于历史票据库 |
-| 制度额度 | 拦截 | meal 类 800.00 元超过限额 300.00 元 |
-| 制度条款 | 通过 | 命中条款 P-001 餐饮报销额度 |
-
-## 命中制度条款
-
-- P-001 餐饮报销额度（限额 ¥300.00）：单人单餐业务招待费不得超过 300 元…
-- P-005 票据合规通用要求：重复票据不予受理…
-```
-
-## Web 演示页与后端连接
-
-`web/index.html` 是**自包含的单文件页面**：CSS、JS 和 6 个样本的真实审核结果全部内联，双击即可打开，不依赖服务、不联网。适合直接当项目展示页或截图放进 README。它有两种状态：
+两种状态：
 
 | 状态 | 触发条件 | 能做什么 |
 | --- | --- | --- |
-| 离线预览 | 没检测到后端 | 切换内置样本，查看预生成的结论卡片、检查明细与制度条款 |
-| 实时 API | 连上任意实现契约 v1 的后端 | 编辑任意票据文本提交真实审核、拉取后端待审单据、重置查重库 |
-
-### 连内置 Python 服务
+| 离线预览 | 没检测到后端 | 切换内置样本，查看预生成报告 |
+| 实时 API | 连上任意实现契约 v1 的后端 | 编辑任意票据文本、跑工作流、制度问答、切换 AI 模式 |
 
 ```bash
 python -m invoice_audit.cli --serve --port 8000
 # 正式部署收紧跨域白名单：--cors-origin https://your.example.com
 ```
 
-浏览器打开 `http://127.0.0.1:8000`；也可以双击 `web/index.html`，在页面顶部「Base URL」填 `http://127.0.0.1:8000` 再点「连接」。状态灯变绿、右上角显示「实时 API」即连上，地址会记在浏览器本地，下次自动重试。
+也可以双击 `web/index.html`，在「Base URL」填 `http://127.0.0.1:8000` 再点「连接」。地址会记在浏览器本地，下次自动重试。页面常以 `file://` 打开且请求体是 JSON，浏览器会发 CORS 预检，所以后端必须处理 `OPTIONS` 并在所有响应带上 CORS 头——内置服务已默认处理。
 
-### 连你自己的后端
+完整接口定义见 [docs/backend-contract.md](docs/backend-contract.md)。服务用标准库 `http.server` 实现，默认只绑定 `127.0.0.1`，没有认证，**不要暴露到公网**。改动样本或制度后运行 `python web/build_page_data.py` 刷新页面内置的离线数据。
 
-页面**不绑定特定后端**：顶部 Base URL 可填任意地址（末尾不要带 `/api`），只要实现 [REST 契约 v1](docs/backend-contract.md) 的两个必需接口 `GET /api/health` 与 `POST /api/audit` 即可。契约文档包含完整字段、字段别名表、curl 自测命令，以及一份 **SpringBoot Controller 示例**（Java 8 兼容、虚构包名与字段）。
+## RAG
 
-关键点：页面常以 `file://` 打开且请求体是 JSON，浏览器会发 CORS 预检，所以后端必须处理 `OPTIONS` 并在所有响应带上 `Access-Control-Allow-*`。内置服务默认允许 `*`，正式部署请用 `--cors-origin` 收紧。
+- 语料在 `data/docs/`：报销制度、合同审查要点、档案归档规范、差旅标准，全部为合成文本。
+- 流程：文档切片 → 向量化 → 余弦检索 → top-k 片段，返回 `chunk_id`、`section`、`text`、`score`，结论可溯源。
+- 默认 `LocalEmbedder`（词频哈希向量，词面匹配，零依赖）；配 `INVOICE_LLM_API_KEY` 并切到 AI 模式后改用 OpenAI 兼容 `/embeddings` 做语义检索，调用失败自动回退。
+- 接口：`POST /api/rag/ask`，返回抽取式答案（`extractive`）或生成式答案（`llm`），生成失败回退抽取式。
 
-提供的接口：`GET /api/health`、`GET /api/samples`、`GET /api/invoices`、`POST /api/audit`、`POST /api/reset`。服务用标准库 `http.server` 实现，默认只绑定 `127.0.0.1`，没有认证，**不要暴露到公网**。改动样本或制度后运行 `python web/build_page_data.py` 即可刷新页面内置的离线数据。
+> `local-hash` 不是语义向量，同义表述可能召回不准。这是刻意保留的「无密钥也能跑」降级路径，正式使用请配置 embedding 模型或换成向量数据库。
+
+## 工作流
+
+- 流程定义在 `data/workflows/*.json`，节点类型：`extract`、`rules`、`decide`、`rag`、`explain`、`condition`、`human_review`、`callback`。新增类型只需在 `WorkflowEngine.handlers` 注册一个函数。
+- `POST /api/workflow/run` 返回 `run_id`、`status`、`verdict`、`trace`（逐节点状态与耗时）、`rag_hits`、`explanation`、`receipt`。
+- `status == "paused"` 表示停在人工复核节点；用 `POST /api/workflow/resume` 传 `approve` / `reject` 和意见继续，之后走 `callback` 回写。
+- 回写目标由 `INVOICE_BUSINESS_CALLBACK_URL` 指定；不配置时用内存 sink。`adapters/mock_business_system.py` 是一个用合成数据扮演业务系统的替身，接口形状见 [adapters/README.md](adapters/README.md)。
+
+## 接真实业务系统
+
+三件套，原系统**一行代码都不用搬进这个仓库**：
+
+| 文件 | 内容 |
+| --- | --- |
+| [docs/backend-contract.md](docs/backend-contract.md) | REST 契约 v1 + AI 扩展接口、字段别名表、curl 自测、SpringBoot Controller 示例 |
+| [docs/activiti-integration.md](docs/activiti-integration.md) | BPMN 片段、JavaDelegate 示例、结论网关、人工复核与降级策略 |
+| [adapters/README.md](adapters/README.md) | 模拟业务系统运行方式、替换真实系统需实现的两个接口 |
+
+典型接法：审批流里加一个 `ServiceTask` 调用 `POST /api/workflow/run`，把 `verdict` 写进流程变量，用排他网关分成放行 / 人工复核 / 退回三条分支；AI 服务不可用时统一降级为 `review`，不阻断业务。
+
+**合规提醒**：不要把内网地址、真实表字段、客户名称、账号或密钥写进本仓库；这些只放环境变量，且不要提交 `.env`。
 
 ## 内置规则
 
@@ -124,11 +129,10 @@ python -m invoice_audit.cli --serve --port 8000
 
 `reject` = 存在拦截项，`review` = 存在告警项，`pass` = 全部通过。
 
-## 接自己的模型
+## 配置
 
 ```bash
-cp .env.example .env
-# 填入 INVOICE_LLM_API_KEY 等，然后用 --llm 启用
+cp .env.example .env   # 按需填写，.env 已在 .gitignore 中
 python -m invoice_audit.cli --input data/samples/normal.json --llm
 ```
 
@@ -136,9 +140,11 @@ python -m invoice_audit.cli --input data/samples/normal.json --llm
 | --- | --- | --- |
 | `INVOICE_LLM_BASE_URL` | OpenAI 兼容端点 | `https://api.openai.com/v1` |
 | `INVOICE_LLM_API_KEY` | API Key | 空 |
-| `INVOICE_LLM_MODEL` | 模型名 | `gpt-4o-mini` |
+| `INVOICE_LLM_MODEL` | 对话模型 | `gpt-4o-mini` |
+| `INVOICE_EMBEDDING_MODEL` | 文档向量模型 | `text-embedding-3-small` |
+| `INVOICE_BUSINESS_CALLBACK_URL` | 工作流结论回写地址 | 空（内存 sink） |
 
-**不要把 `.env` 提交到仓库**，它已在 `.gitignore` 中。想接 OCR，只需实现 `BaseExtractor.extract()` 并在 `AuditAgent` 里替换，其余链路不用改。
+网页上也可以直接切换「AI 抽取 / 规则抽取」，无需重启服务。没配密钥时会自动回退到正则抽取，报告里标注 `regex-fallback`。
 
 ## 目录结构
 
@@ -147,33 +153,39 @@ invoice_audit/
   models.py      数据结构：Invoice / CheckResult / AuditReport
   extractor.py   正则抽取、LLM 抽取、回退策略
   rules.py       确定性规则引擎
-  policy.py      报销制度知识库与轻量检索
-  agent.py       流水线编排与结论判定
+  policy.py      制度条款解析与限额检索
+  agent.py       基础审核流水线
+  rag.py         文档切片、向量库、检索与制度问答
+  workflow.py    流程定义解析、节点执行、人工复核、业务回写
   report.py      Markdown / JSON 渲染
-  cli.py         命令行入口（含 --serve / --cors-origin）
-  webapp.py      标准库 HTTP 服务（REST 契约 v1 + CORS 预检）
-policies/        合成制度条文（Markdown，按节解析）
-data/            合成票据样本与历史票据指纹库
-web/             自包含交互页（可配置后端地址）+ 离线数据生成脚本
-docs/            后端对接契约与 SpringBoot 示例
-tests/           规则、链路与接口测试
+  cli.py         命令行入口（含 --serve / --cors-origin / --llm）
+  webapp.py      标准库 HTTP 服务（契约 v1 + AI 扩展 + CORS）
+policies/        规则限额用的合成制度
+data/samples/    合成票据样本与历史票据指纹库
+data/docs/       RAG 语料（制度 / 合同 / 档案 / 差旅，全部虚构）
+data/workflows/  JSON 流程定义
+web/             自包含交互页 + 离线数据生成脚本
+adapters/        模拟业务系统（可替换成真实系统）
+docs/            后端契约、Activiti 接入说明
+tests/           规则、RAG、工作流与接口测试
 examples/        可编程调用示例
 reports/         CLI 生成的报告（默认不入库）
 ```
 
 ## 路线图
 
-- [x] 零依赖可运行的核心链路
-- [x] 可解释报告与制度条款引用
-- [x] Web 演示界面（单文件离线预览 + 零依赖本地服务）
-- [x] 页面可配置后端地址 / REST 契约 v1 / CORS 跨域
-- [ ] 真实 OCR / 视觉大模型适配器
-- [ ] 向量数据库检索（替换关键词检索）
-- [ ] 评测集与准确率基准
+- [x] 零依赖可运行的核心链路与可解释报告
+- [x] Web 界面（离线预览 + 可配置后端地址 + CORS）
+- [x] RAG 检索与制度问答（含原文溯源）
+- [x] 可配置工作流、人工复核暂停 / 恢复、业务系统回写
+- [x] 真实系统对接契约与 Activiti 接入示例
+- [ ] 真实 OCR / 视觉大模型适配器（支持上传票据图片）
+- [ ] 向量数据库持久化与增量索引
+- [ ] 评测集：规则准确率与 RAG 召回基准
 
 ## 说明
 
-本项目是独立编写的通用示例，用于演示「LLM 抽取 + 确定性校验 + 制度检索」的组合方式，不构成财务或税务意见。制度限额、税率集合、时效均为演示值，使用前请按实际情况调整。
+本项目独立编写，用于演示「LLM 抽取 + 确定性校验 + 制度 RAG + 工作流编排」的组合方式，不构成财务或税务意见。制度限额、税率集合、时效均为演示值，使用前请按实际情况调整。
 
 ## License
 

@@ -87,7 +87,33 @@ code{font-family:ui-monospace,Consolas,monospace;background:#eef0f3;border-radiu
 .conn-form input{width:236px;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;font-family:ui-monospace,Consolas,monospace;color:var(--text);background:var(--surface);outline:none}
 .conn-form input:focus{border-color:var(--blue)}
 .conn-form button{padding:8px 13px;font-size:12px}
-@media(max-width:900px){.grid{grid-template-columns:1fr}.pipeline{grid-template-columns:repeat(2,1fr)}.step:not(:last-child):after{display:none}.conn-form input{width:100%}}
+[hidden]{display:none!important}
+.ai{margin-top:18px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px}
+.ai-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.ai-head p{margin:4px 0 0;font-size:12px;color:var(--muted)}
+.ai-mode{display:flex;align-items:center;gap:8px}
+.chip{font-size:11px;padding:4px 10px;border-radius:5px;background:var(--blue-soft);color:var(--blue);white-space:nowrap}
+.chip.llm{background:var(--teal-soft);color:var(--teal)}
+.ai-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ai-card{border:1px solid var(--border);border-radius:10px;padding:16px;min-width:0}
+.ask{display:flex;gap:8px;margin-bottom:12px}
+.ask input,.ask select{flex:1;min-width:0;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--text);background:var(--surface);outline:none}
+.ask button{white-space:nowrap;padding:8px 13px;font-size:12px}
+.answer{font-size:12px;color:var(--text);background:#fafbfc;border:1px solid var(--border);border-radius:8px;padding:10px 12px;white-space:pre-wrap;line-height:1.7;min-height:66px}
+.source{border-left:3px solid var(--blue);background:#fcfdff;padding:8px 11px;margin-top:8px;border-radius:0 8px 8px 0;font-size:11px;color:var(--muted)}
+.source b{color:var(--blue);font-weight:600;display:block;margin-bottom:3px}
+.flow-status{font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.6}
+.trace-item{display:flex;gap:10px;align-items:flex-start;border-bottom:1px solid var(--border);padding:8px 0;font-size:12px}
+.trace-item:last-child{border-bottom:none}
+.trace-num{width:20px;height:20px;flex:none;border-radius:50%;background:var(--blue-soft);color:var(--blue);display:flex;align-items:center;justify-content:center;font-size:10px}
+.trace-body{min-width:0;flex:1}
+.trace-body b{font-weight:600}
+.trace-body small{display:block;color:var(--muted);font-size:11px}
+.trace-ms{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--muted);white-space:nowrap}
+.trace-item.paused .trace-num{background:var(--amber-soft);color:var(--amber)}
+.human{margin-top:12px;border:1px solid #fac775;background:var(--amber-soft);border-radius:8px;padding:10px 12px;font-size:12px;color:var(--amber);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.human button{padding:5px 11px;font-size:12px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.pipeline{grid-template-columns:repeat(2,1fr)}.step:not(:last-child):after{display:none}.conn-form input{width:100%}.ai-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -157,10 +183,51 @@ code{font-family:ui-monospace,Consolas,monospace;background:#eef0f3;border-radiu
     </section>
   </main>
 
+  <section class="ai">
+    <div class="ai-head">
+      <div>
+        <h2>AI 能力演示</h2>
+        <p id="ai-meta">规则、RAG 与工作流都由后端执行，页面只负责展示。连接后端后可用。</p>
+      </div>
+      <div class="ai-mode">
+        <span id="ai-chip" class="chip">规则抽取模式</span>
+        <button id="toggle-ai" hidden>切换 AI 抽取</button>
+      </div>
+    </div>
+
+    <div class="ai-grid">
+      <div class="ai-card">
+        <h3>RAG 制度问答 <span>检索 → 引用原文</span></h3>
+        <div class="ask">
+          <input id="question" spellcheck="false" placeholder="例如：餐饮费超额怎么办？">
+          <button id="ask" class="primary">提问</button>
+        </div>
+        <div id="answer" class="answer">连接后端后可检索制度、合同与档案文档，答案会附上原文片段与出处。</div>
+        <div id="sources"></div>
+      </div>
+
+      <div class="ai-card">
+        <h3>工作流执行 <span>可配置 · 可暂停 · 可回写</span></h3>
+        <div class="ask">
+          <select id="workflow"><option value="">连接后端后加载流程</option></select>
+          <button id="run-flow" class="primary">跑工作流</button>
+        </div>
+        <div id="flow-status" class="flow-status">选择流程后点击运行，会使用左侧当前的票据文本。转人工复核时流程会暂停在这里。</div>
+        <div id="trace"></div>
+        <div id="human" class="human" hidden>
+          <span>流程已暂停，等待审批意见：</span>
+          <button id="approve">通过</button>
+          <button id="reject">拒绝</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <footer>
     所有票据、公司名称、税号与制度条文均为虚构合成数据，不构成财务或税务意见。
     启动后端：<code>python -m invoice_audit.cli --serve</code>，页面可直接连 <code>http://127.0.0.1:8000</code>；
     也可以填入任意实现了 <code>docs/backend-contract.md</code> 契约的后端地址。
+    RAG 语料在 <code>data/docs/</code>，流程定义在 <code>data/workflows/</code>，业务系统替身见 <code>adapters/</code>。
   </footer>
 </div>
 
@@ -185,6 +252,8 @@ window.DEMO_DATA = {"samples": [{"name": "amount_mismatch.json", "label": "amoun
   var BUILTIN = {samples: DATA.samples.slice(), reports: DATA.reports};
   var LIVE = false;
   var BACKEND = null;
+  var AI_MODE = 'rules';
+  var CURRENT_RUN = null;
 
   function defaultBase() { return SAME_ORIGIN ? location.origin : DEFAULT_BASE; }
   function savedBase() {
@@ -269,6 +338,9 @@ window.DEMO_DATA = {"samples": [{"name": "amount_mismatch.json", "label": "amoun
     $('pull').hidden = !LIVE || !(BACKEND && BACKEND.endpoints && BACKEND.endpoints.invoices);
     $('disconnect').disabled = !LIVE && state !== 'error';
     $('connect').disabled = state === 'connecting';
+    $('toggle-ai').hidden = !LIVE;
+    $('ask').disabled = !LIVE;
+    $('run-flow').disabled = !LIVE;
   }
 
   function tagOf(item) {
@@ -385,6 +457,7 @@ window.DEMO_DATA = {"samples": [{"name": "amount_mismatch.json", "label": "amoun
       (info.version ? ' v' + info.version : '') + ' · 契约 ' + (info.contract || 'v1') +
       (info.cors === false ? ' · 注意：后端未声明 CORS' : ''));
     loadSample(false);
+    await Promise.all([loadMode(), loadWorkflows()]);
     await run();
   }
 
@@ -411,7 +484,137 @@ window.DEMO_DATA = {"samples": [{"name": "amount_mismatch.json", "label": "amoun
     fillSelect('duplicate.json');
     loadSample(true);
     status('offline', '离线预览模式：展示内置 6 个样本的预生成报告，不依赖后端。');
+    CURRENT_RUN = null;
+    setAiMode(false);
+    $('ai-meta').textContent = '规则、RAG 与工作流都由后端执行，页面只负责展示。连接后端后可用。';
+    $('trace').innerHTML = '';
+    $('sources').innerHTML = '';
+    $('human').hidden = true;
+    $('flow-status').textContent = '请先连接后端服务，再运行工作流。';
     alert('');
+  }
+
+  function aiPost(path, payload) {
+    return fetch(apiUrl(path), {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    }).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+        return data;
+      });
+    });
+  }
+
+  function setAiMode(useLlm) {
+    AI_MODE = useLlm ? 'llm' : 'rules';
+    $('ai-chip').textContent = useLlm ? 'AI 抽取模式' : '规则抽取模式';
+    $('ai-chip').className = 'chip' + (useLlm ? ' llm' : '');
+    $('toggle-ai').textContent = useLlm ? '切回规则抽取' : '切换 AI 抽取';
+  }
+
+  async function loadMode() {
+    try {
+      var res = await fetch(apiUrl('/api/mode'), {cache: 'no-store'});
+      var info = await res.json();
+      setAiMode(info.use_llm);
+      $('ai-meta').textContent = '向量：' + (info.rag_embedder || '-') +
+        ' · ' + (info.rag_chunks || 0) + ' 个文档切片 · 结论回写：' + (info.business_sink || '-');
+    } catch (e) { /* 旧版后端没有该接口 */ }
+  }
+
+  async function loadWorkflows() {
+    try {
+      var res = await fetch(apiUrl('/api/workflows'), {cache: 'no-store'});
+      var payload = await res.json();
+      if (!payload.workflows || !payload.workflows.length) return;
+      $('workflow').innerHTML = payload.workflows.map(function (item) {
+        return '<option value="' + esc(item.id) + '">' + esc(item.name) + ' · ' + item.nodes + ' 节点</option>';
+      }).join('');
+      $('workflow').value = payload.workflows[0].id;
+    } catch (e) { /* 旧版后端没有该接口 */ }
+  }
+
+  async function askRag() {
+    var question = $('question').value.trim();
+    if (!question) { $('answer').textContent = '请先输入问题。'; return; }
+    if (!LIVE) { $('answer').textContent = '请先连接后端服务。'; return; }
+    $('ask').disabled = true;
+    try {
+      var data = await aiPost('/api/rag/ask', {question: question});
+      $('answer').textContent = data.answer || '（无回答）';
+      $('sources').innerHTML = (data.sources || []).map(function (item) {
+        return '<div class="source"><b>' + esc(item.chunk_id + ' · ' + item.section +
+          ' · 相关度 ' + item.score) + '</b>' + esc(item.text) + '</div>';
+      }).join('') || '<p class="empty">没有检索到相关片段。</p>';
+    } catch (e) {
+      $('answer').textContent = '问答失败：' + reasonOf(e);
+      $('sources').innerHTML = '';
+    } finally {
+      $('ask').disabled = !LIVE;
+    }
+  }
+
+  function renderTrace(data) {
+    CURRENT_RUN = data.run_id;
+    var head = '状态 ' + data.status + ' · 结论 ' + String(data.verdict || '').toUpperCase();
+    if (data.receipt) head += ' · 回写 ' + (data.receipt.receipt || data.receipt.status || '完成');
+    $('flow-status').textContent = head + (data.explanation ? ' · ' + data.explanation : '');
+    $('trace').innerHTML = (data.trace || []).map(function (item, index) {
+      return '<div class="trace-item ' + (item.status === 'paused' ? 'paused' : '') + '">' +
+        '<span class="trace-num">' + (index + 1) + '</span>' +
+        '<div class="trace-body"><b>' + esc(item.label) + '</b> <span class="hint">' + esc(item.type) + '</span>' +
+        '<small>' + esc(item.summary) + '</small></div>' +
+        '<span class="trace-ms">' + item.duration_ms + 'ms</span></div>';
+    }).join('');
+    $('human').hidden = data.status !== 'paused';
+  }
+
+  async function runFlow() {
+    if (!LIVE) { $('flow-status').textContent = '请先连接后端服务。'; return; }
+    var raw = $('raw').value.trim();
+    if (!raw) { alert('请先填写票据文本。'); return; }
+    $('run-flow').disabled = true;
+    try {
+      var data = await aiPost('/api/workflow/run', {
+        raw_text: raw, source: $('sample').value, workflow_id: $('workflow').value
+      });
+      renderTrace(data);
+    } catch (e) {
+      $('flow-status').textContent = '运行失败：' + reasonOf(e);
+    } finally {
+      $('run-flow').disabled = !LIVE;
+    }
+  }
+
+  async function resumeFlow(decision) {
+    if (!CURRENT_RUN) return;
+    try {
+      var data = await aiPost('/api/workflow/resume', {
+        run_id: CURRENT_RUN, decision: decision, note: '页面演示审批'
+      });
+      renderTrace(data);
+    } catch (e) {
+      $('flow-status').textContent = '恢复失败：' + reasonOf(e);
+    }
+  }
+
+  async function toggleAi() {
+    if (!LIVE) return;
+    $('toggle-ai').disabled = true;
+    try {
+      var data = await aiPost('/api/mode', {use_llm: AI_MODE !== 'llm'});
+      setAiMode(data.use_llm);
+      await loadMode();
+      alert(data.use_llm
+        ? '已切换 AI 抽取。未配置模型密钥时会自动回退到正则，并在报告里标注。'
+        : '已切回规则抽取，全部判定由确定性规则完成。');
+    } catch (e) {
+      alert('切换失败：' + reasonOf(e));
+    } finally {
+      $('toggle-ai').disabled = false;
+    }
   }
 
   async function boot() {
@@ -500,6 +703,14 @@ window.DEMO_DATA = {"samples": [{"name": "amount_mismatch.json", "label": "amoun
       alert('已从后端载入 ' + payload.invoices.length + ' 张待审票据，点「开始审核」查看结果。');
     } catch (e) { alert('拉取失败：' + reasonOf(e)); }
   });
+  $('ask').addEventListener('click', askRag);
+  $('question').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') askRag();
+  });
+  $('run-flow').addEventListener('click', runFlow);
+  $('approve').addEventListener('click', function () { resumeFlow('approve'); });
+  $('reject').addEventListener('click', function () { resumeFlow('reject'); });
+  $('toggle-ai').addEventListener('click', toggleAi);
 
   boot();
 })();
