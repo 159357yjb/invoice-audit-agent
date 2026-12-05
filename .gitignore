@@ -28,6 +28,7 @@ reports/*.json
 
 # 编辑器与系统
 .idea/
+*.iml
 .vscode/
 .DS_Store
 Thumbs.db
