@@ -149,6 +149,8 @@ python -m invoice_audit.cli --input data/samples/normal.json --llm
 
 CLI 启动时用标准库读取仓库根目录的 `.env`（不依赖 python-dotenv），**shell 里已存在的环境变量优先**。也可以不建 `.env`，直接在命令行前缀写变量，例如 `INVOICE_LLM_API_KEY=xxx python -m invoice_audit.cli --serve`。Web 服务同样通过 CLI 启动，因此也需要重启才会读到新配置。
 
+配好密钥后在 `.env` 里加 `INVOICE_DEFAULT_AI_MODE=1`，服务启动即进入 AI 模式；不设则默认规则模式，也可在页面上随时切换。判断是否真的调用了模型，看结论卡片的「抽取方式」：`llm` 表示模型抽取成功，`regex` / `regex-fallback` 表示未调用或已降级；`/api/health` 的 `rag.embedder` 为 `openai-embeddings` 才表示用的是真语义向量。
+
 | 变量 | 说明 | 默认值 |
 | --- | --- | --- |
 | `INVOICE_LLM_BASE_URL` | OpenAI 兼容端点 | `https://api.openai.com/v1` |
@@ -159,6 +161,7 @@ CLI 启动时用标准库读取仓库根目录的 `.env`（不依赖 python-dote
 | `INVOICE_EMBEDDING_MODEL` | 文档向量模型 | `text-embedding-3-small` |
 | `INVOICE_DOC_DIR` | 知识库语料目录（可指向仓库外） | `data/docs/` |
 | `INVOICE_BUSINESS_CALLBACK_URL` | 工作流结论回写地址 | 空（内存 sink） |
+| `INVOICE_DEFAULT_AI_MODE` | 设为 `1` 时服务启动即进入 AI 模式，无需在页面手动切换 | 空（规则模式） |
 
 网页上也可以直接切换「AI 抽取 / 规则抽取」，无需重启服务。没配密钥时会自动回退到正则抽取，报告里标注 `regex-fallback`。
 

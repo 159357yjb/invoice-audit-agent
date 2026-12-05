@@ -13,6 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from invoice_audit.cli import load_dotenv  # noqa: E402
+from invoice_audit.webapp import default_ai_mode  # noqa: E402
 
 
 class DotenvTests(unittest.TestCase):
@@ -62,6 +63,23 @@ class DotenvTests(unittest.TestCase):
         self.assertTrue((ROOT / ".env.example").is_file())
         ignored = (ROOT / ".gitignore").read_text(encoding="utf-8")
         self.assertIn(".env", ignored)
+
+
+class DefaultAiModeTests(unittest.TestCase):
+
+    def test_default_is_rules_without_env(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertFalse(default_ai_mode())
+
+    def test_truthy_values_enable_ai(self):
+        for value in ("1", "true", "YES", "On", " 1 "):
+            with patch.dict(os.environ, {"INVOICE_DEFAULT_AI_MODE": value}, clear=True):
+                self.assertTrue(default_ai_mode(), value)
+
+    def test_other_values_keep_rules(self):
+        for value in ("", "0", "false", "no", "off"):
+            with patch.dict(os.environ, {"INVOICE_DEFAULT_AI_MODE": value}, clear=True):
+                self.assertFalse(default_ai_mode(), value)
 
 
 if __name__ == "__main__":

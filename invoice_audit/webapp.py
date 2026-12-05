@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -29,6 +30,17 @@ WEB_DIR = ROOT / "web"
 SAMPLE_DIR = ROOT / "data" / "samples"
 
 CONTRACT_VERSION = "v1"
+
+
+def default_ai_mode() -> bool:
+    """配好密钥后，可用 INVOICE_DEFAULT_AI_MODE=1 让服务启动即进入 AI 模式。
+
+    默认保持规则模式，确保没有密钥时 clone 下来开箱即跑；模型不可用时各节点
+    仍会自行降级并在报告里留痕。
+    """
+    return os.getenv("INVOICE_DEFAULT_AI_MODE", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 ENDPOINTS = {
     "health": "GET /api/health",
     "samples": "GET /api/samples",
@@ -80,7 +92,7 @@ class DemoServer(ThreadingHTTPServer):
 
     def __init__(self, address, handler, cors_origins: str = "*") -> None:
         self.cors_origins = cors_origins
-        self.rebuild(use_llm=False)
+        self.rebuild(use_llm=default_ai_mode())
         super().__init__(address, handler)
 
     def rebuild(self, use_llm: bool) -> None:

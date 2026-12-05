@@ -26,7 +26,7 @@
 | 接口 | REST 契约 v1 共 11 个接口，最小接入只需 2 个 |
 | 前端 | 单文件自包含页面，离线预览 + 可配置 Base URL 连任意后端 |
 | 对接 | Activiti `ServiceTask` + 排他网关；另有模拟业务系统承担联调替身 |
-| 质量 | 62 项单元测试全过，端到端闭环已跑通 |
+| 质量 | 65 项单元测试全过，端到端闭环已跑通 |
 | 依赖 | 核心链路 **0 个第三方包**；配模型密钥后自动启用 LLM / 真 embedding |
 
 ---
@@ -423,6 +423,7 @@ INVOICE_BUSINESS_CALLBACK_URL=http://127.0.0.1:8100/api/callback \
 | `INVOICE_EMBEDDING_MODEL` | 文档向量模型 | `text-embedding-3-small` |
 | `INVOICE_DOC_DIR` | 知识库语料目录，可指向仓库外的真实制度文档 | `data/docs/`（合成） |
 | `INVOICE_BUSINESS_CALLBACK_URL` | 工作流结论回写地址 | 空（内存 sink） |
+| `INVOICE_DEFAULT_AI_MODE` | 设为 `1` 时服务启动即进入 AI 模式 | 空（规则模式，无密钥开箱即跑） |
 
 ### 7.4 命令速查
 
@@ -467,14 +468,14 @@ python -m unittest discover -s tests -v                        # 全量测试
 
 ## 9. 测试与验收
 
-### 9.1 测试体系（62 项，全过）
+### 9.1 测试体系（65 项，全过）
 
 | 测试文件 | 覆盖 |
 | --- | --- |
 | `tests/test_rules.py` | 规则引擎、金额 / 税率 / 时效 / 查重 / 限额 / 报告渲染 |
 | `tests/test_webapp.py` | REST 契约、CORS 预检、字段别名、`invoice_id` 审核、模式切换、页面托管 |
 | `tests/test_ai_capabilities.py` | 文档切片与向量、检索质量、外部语料目录、一级标题/纯文本兼容、问答模式与回退、流程分支、暂停恢复、回写、AI 接口 |
-| `tests/test_config.py` | 独立 embedding 配置、免密本地端点、仓库外语料目录、`.env` 加载与优先级 |
+| `tests/test_config.py` | 独立 embedding 配置、免密本地端点、仓库外语料目录、`.env` 加载与优先级、启动模式默认值 |
 
 另有 Python 全量 `compileall`、页面 JS `node --check`、`web/build_page_data.py` 幂等校验，以及浏览器环境模拟（`file://` 与 `http://` 两种打开方式均自动进入「实时 API」）。
 
@@ -538,7 +539,7 @@ policies/             规则限额用的合成制度
 web/                  自包含页面 + 离线数据生成脚本
 adapters/             模拟业务系统（生产时替换）
 docs/                 backend-contract / activiti-integration / technical-design
-tests/                62 项单元测试
+tests/                65 项单元测试
 examples/ reports/    编程示例 / 生成的报告（不入库）
 ```
 
