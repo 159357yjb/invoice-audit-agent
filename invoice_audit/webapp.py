@@ -1,14 +1,16 @@
-"""零第三方依赖的本地 Web 演示服务。
+"""零第三方依赖的本地 Web 服务，实现 REST 契约 v1。
 
-只用 Python 标准库 http.server，直接调用 AuditAgent，方便本地演示与截图。
-这不是生产级服务：仅绑定回环地址，不提供认证，不要暴露到公网。
+页面（包括用 file:// 直接打开的静态页）可以填写任意 Base URL 连接本服务，
+因此这里默认开启 CORS 并处理 OPTIONS 预检。接口定义见 docs/backend-contract.md。
+
+这不是生产级服务：默认只绑定回环地址，不提供认证，不要暴露到公网。
 """
 from __future__ import annotations
 
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, List
 from urllib.parse import urlparse
 
 from . import __version__
@@ -18,8 +20,18 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
 SAMPLE_DIR = ROOT / "data" / "samples"
 
+CONTRACT_VERSION = "v1"
+ENDPOINTS = {
+    "health": "GET /api/health",
+    "samples": "GET /api/samples",
+    "invoices": "GET /api/invoices",
+    "audit": "POST /api/audit",
+    "reset": "POST /api/reset",
+}
 
-def read_samples() -> list:
+
+def read_samples() -> List[Dict[str, Any]]:
+    """读取合成票据样本，供页面下拉框使用。"""
     items = []
     for path in sorted(SAMPLE_DIR.glob("*.json")):
         payload = json.loads(path.read_text(encoding="utf-8"))
@@ -32,16 +44,56 @@ def read_samples() -> list:
     return items
 
 
+def read_backend_invoices() -> List[Dict[str, Any]]:
+    """模拟业务系统里的「待审单据列表」。
+
+    真实后端把它换成数据库查询即可，返回结构保持一致就能被页面直接消费。
+    """
+    return [
+        {
+            "id": "DEMO-%03d" % index,
+            "name": "backend:" + item["name"],
+            "label": "[后端] " + item["label"],
+            "note": item["note"],
+            "raw_text": item["raw_text"],
+        }
+        for index, item in enumerate(read_samples(), 1)
+    ]
+
+
 class DemoServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address, handler) -> None:
+    def __init__(self, address, handler, cors_origins: str = "*") -> None:
         self.agent = AuditAgent()
+        self.cors_origins = cors_origins
         super().__init__(address, handler)
 
 
 class DemoHandler(BaseHTTPRequestHandler):
     server_version = "InvoiceAuditDemo/" + __version__
+
+    def _cors_allow_origin(self) -> str:
+        """返回本次请求允许回写的 Origin；不允许时返回空串。
+
+        '*' 便于本地演示（页面常以 file:// 打开，Origin 为 null）。
+        生产环境应通过 --cors-origin 指定白名单。
+        """
+        configured = getattr(self.server, "cors_origins", "*")
+        if configured == "*":
+            return "*"
+        origin = self.headers.get("Origin", "")
+        allowed = [item.strip() for item in configured.split(",") if item.strip()]
+        return origin if origin and origin in allowed else ""
+
+    def _apply_cors(self) -> None:
+        allow = self._cors_allow_origin()
+        if allow:
+            self.send_header("Access-Control-Allow-Origin", allow)
+            self.send_header("Vary", "Origin")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        self.send_header("Access-Control-Max-Age", "600")
 
     def _send(self, status: int, body: Any, content_type: str) -> None:
         data = body.encode("utf-8") if isinstance(body, str) else body
@@ -49,8 +101,10 @@ class DemoHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        self._apply_cors()
         self.end_headers()
-        self.wfile.write(data)
+        if data:
+            self.wfile.write(data)
 
     def _json(self, obj: Any, status: int = 200) -> None:
         self._send(status, json.dumps(obj, ensure_ascii=False), "application/json; charset=utf-8")
@@ -61,6 +115,10 @@ class DemoHandler(BaseHTTPRequestHandler):
             return
         self._send(200, path.read_bytes(), content_type)
 
+    def do_OPTIONS(self) -> None:  # noqa: N802
+        """CORS 预检：不发响应体，必须带上允许的来源与方法。"""
+        self._send(204, b"", "text/plain; charset=utf-8")
+
     def do_GET(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
         if path in ("/", "/index.html"):
@@ -68,9 +126,19 @@ class DemoHandler(BaseHTTPRequestHandler):
         elif path == "/favicon.ico":
             self._send(204, b"", "image/x-icon")
         elif path == "/api/health":
-            self._json({"status": "ok", "mode": "live", "version": __version__})
+            self._json({
+                "status": "ok",
+                "mode": "live",
+                "service": "invoice-audit-agent",
+                "version": __version__,
+                "contract": CONTRACT_VERSION,
+                "cors": self._cors_allow_origin() != "",
+                "endpoints": ENDPOINTS,
+            })
         elif path == "/api/samples":
             self._json({"samples": read_samples()})
+        elif path == "/api/invoices":
+            self._json({"invoices": read_backend_invoices()})
         else:
             self._json({"error": "not found"}, 404)
 
@@ -90,10 +158,24 @@ class DemoHandler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeDecodeError):
             self._json({"error": "invalid JSON body"}, 400)
             return
-        if not isinstance(payload, dict) or not str(payload.get("raw_text", "")).strip():
-            self._json({"error": "raw_text is required"}, 400)
+        if not isinstance(payload, dict):
+            self._json({"error": "JSON body must be an object"}, 400)
             return
-        payload.setdefault("source", "网页输入")
+
+        # 支持业务系统只传单据 ID，由后端补齐票据文本
+        if not str(payload.get("raw_text", "")).strip() and payload.get("invoice_id"):
+            match = next(
+                (item for item in read_backend_invoices() if item["id"] == payload["invoice_id"]),
+                None,
+            )
+            if match:
+                payload["raw_text"] = match["raw_text"]
+                payload.setdefault("source", match["name"])
+
+        if not str(payload.get("raw_text", "")).strip():
+            self._json({"error": "raw_text or invoice_id is required"}, 400)
+            return
+        payload.setdefault("source", payload.get("name") or "网页输入")
         report = self.server.agent.audit(payload)  # type: ignore[attr-defined]
         self._json(report.to_dict())
 
@@ -103,9 +185,11 @@ class DemoHandler(BaseHTTPRequestHandler):
             super().log_message(fmt, *args)
 
 
-def serve(host: str = "127.0.0.1", port: int = 8000) -> int:
-    httpd = DemoServer((host, port), DemoHandler)
-    print("演示页已启动：http://%s:%d" % (host, port))
+def serve(host: str = "127.0.0.1", port: int = 8000, cors_origins: str = "*") -> int:
+    httpd = DemoServer((host, port), DemoHandler, cors_origins=cors_origins)
+    print("演示服务已启动：http://%s:%d" % (host, port))
+    print("页面里填写 Base URL：http://127.0.0.1:%d" % port)
+    print("CORS 允许来源：%s" % (cors_origins or "（未开启）"))
     print("按 Ctrl+C 停止服务")
     try:
         httpd.serve_forever()

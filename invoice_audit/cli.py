@@ -37,6 +37,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--serve", action="store_true", help="启动本地 Web 演示页")
     parser.add_argument("--host", default="127.0.0.1", help="Web 服务监听地址（默认仅本机）")
     parser.add_argument("--port", type=int, default=8000, help="Web 服务端口")
+    parser.add_argument(
+        "--cors-origin", default="*",
+        help="允许跨域访问页面的来源，逗号分隔；默认 * 便于本地演示，正式部署请填具体域名",
+    )
     return parser
 
 
@@ -50,7 +54,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     if args.serve:
         from .webapp import serve
-        return serve(args.host, args.port)
+        if args.host not in ("127.0.0.1", "localhost", "::1"):
+            print("警告：监听非回环地址会暴露无认证接口，请确认处于可信网络内。")
+        return serve(args.host, args.port, args.cors_origin)
 
     input_path = ROOT / "data" / "samples" if args.demo else Path(args.input)
     files = _collect(input_path)

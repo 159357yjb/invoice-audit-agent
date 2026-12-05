@@ -74,7 +74,20 @@ tr.failed td{background:#fffaf9}
 .empty{font-size:12px;color:var(--muted)}
 footer{margin-top:26px;font-size:12px;color:var(--muted);border-top:1px solid var(--border);padding-top:16px}
 code{font-family:ui-monospace,Consolas,monospace;background:#eef0f3;border-radius:4px;padding:1px 5px;font-size:11px}
-@media(max-width:900px){.grid{grid-template-columns:1fr}.pipeline{grid-template-columns:repeat(2,1fr)}.step:not(:last-child):after{display:none}}
+.conn{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin-bottom:16px}
+.conn-info{display:flex;align-items:center;gap:11px;min-width:0;flex:1 1 300px}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;background:#c2c8d2}
+.dot.live{background:#17a673;box-shadow:0 0 0 3px rgba(23,166,115,.15)}
+.dot.error{background:#d14343;box-shadow:0 0 0 3px rgba(209,67,67,.13)}
+.dot.connecting{background:#d99b2b;box-shadow:0 0 0 3px rgba(217,155,43,.15)}
+.conn-info b{font-size:13px;font-weight:600;display:block}
+.conn-info small{font-size:11px;color:var(--muted);display:block;line-height:1.5}
+.conn-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.conn-form label{margin:0;white-space:nowrap}
+.conn-form input{width:236px;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;font-family:ui-monospace,Consolas,monospace;color:var(--text);background:var(--surface);outline:none}
+.conn-form input:focus{border-color:var(--blue)}
+.conn-form button{padding:8px 13px;font-size:12px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.pipeline{grid-template-columns:repeat(2,1fr)}.step:not(:last-child):after{display:none}.conn-form input{width:100%}}
 </style>
 </head>
 <body>
@@ -99,6 +112,22 @@ code{font-family:ui-monospace,Consolas,monospace;background:#eef0f3;border-radiu
     <div class="step"><i>04 / REPORT</i><b>审核报告</b><small>可解释的结论</small></div>
   </section>
 
+  <section class="conn">
+    <div class="conn-info">
+      <span id="conn-dot" class="dot"></span>
+      <div>
+        <b>后端服务连接</b>
+        <small id="conn-status">正在检测后端服务…</small>
+      </div>
+    </div>
+    <div class="conn-form">
+      <label for="baseurl">Base URL</label>
+      <input id="baseurl" spellcheck="false" placeholder="http://127.0.0.1:8000">
+      <button id="connect" class="primary">连接</button>
+      <button id="disconnect">离线预览</button>
+    </div>
+  </section>
+
   <main class="grid">
     <section class="panel">
       <div class="panel-head"><h2>票据输入</h2><span id="mode" class="mode">检测中</span></div>
@@ -109,6 +138,7 @@ code{font-family:ui-monospace,Consolas,monospace;background:#eef0f3;border-radiu
       <textarea id="raw" spellcheck="false" placeholder="粘贴票据文本…"></textarea>
       <div class="actions">
         <button id="run" class="primary">开始审核</button>
+        <button id="pull" hidden>拉取后端票据</button>
         <button id="reset" hidden>重置查重库</button>
         <span class="hint" id="hint">离线预览展示预生成结果</span>
       </div>
@@ -129,7 +159,8 @@ code{font-family:ui-monospace,Consolas,monospace;background:#eef0f3;border-radiu
 
   <footer>
     所有票据、公司名称、税号与制度条文均为虚构合成数据，不构成财务或税务意见。
-    启动实时模式：<code>python -m invoice_audit.cli --serve</code>，即可审核任意粘贴的票据文本。
+    启动后端：<code>python -m invoice_audit.cli --serve</code>，页面可直接连 <code>http://127.0.0.1:8000</code>；
+    也可以填入任意实现了 <code>docs/backend-contract.md</code> 契约的后端地址。
   </footer>
 </div>
 
@@ -146,9 +177,99 @@ window.DEMO_DATA = {"samples": [{"name": "amount_mismatch.json", "label": "amoun
       return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
     });
   };
-  var LIVE = false;
-  var DATA = window.DEMO_DATA || {samples: [], reports: {}};
   var LABELS = {pass: '通过', review: '转人工复核', reject: '拒绝报销'};
+  var STORE_KEY = 'invoice-audit-agent.backend';
+  var DEFAULT_BASE = 'http://127.0.0.1:8000';
+  var SAME_ORIGIN = /^https?:$/.test(location.protocol);
+  var DATA = window.DEMO_DATA || {samples: [], reports: {}};
+  var BUILTIN = {samples: DATA.samples.slice(), reports: DATA.reports};
+  var LIVE = false;
+  var BACKEND = null;
+
+  function defaultBase() { return SAME_ORIGIN ? location.origin : DEFAULT_BASE; }
+  function savedBase() {
+    try { return localStorage.getItem(STORE_KEY) || defaultBase(); }
+    catch (e) { return defaultBase(); }
+  }
+  function baseUrl() {
+    return ($('baseurl').value || '').trim().replace(/\/+$/, '') || defaultBase();
+  }
+  function apiUrl(path) { return baseUrl() + path; }
+  function persistBase(value) {
+    try { localStorage.setItem(STORE_KEY, value); } catch (e) {}
+  }
+
+  // 外部后端只要实现契约 v1 即可；字段命名略有差异时这里做宽松归一
+  function normalizeVerdict(value) {
+    var v = String(value == null ? '' : value).toLowerCase();
+    if (v.indexOf('reject') >= 0 || v.indexOf('fail') >= 0 || v === '拒绝') return 'reject';
+    if (v.indexOf('review') >= 0 || v.indexOf('warn') >= 0 || v === 'manual') return 'review';
+    if (v.indexOf('pass') >= 0 || v === 'ok' || v === 'approved' || v === 'success') return 'pass';
+    return 'review';
+  }
+
+  function normalizeReport(raw) {
+    if (!raw || typeof raw !== 'object') throw new Error('后端未返回有效 JSON 对象');
+    var body = raw.report || raw.data || raw.result || raw;
+    var invoice = body.invoice || body.invoice_data || body.fields || {};
+    var checks = body.checks || body.items || body.results || [];
+    var refs = body.policy_refs || body.policies || body.clauses || [];
+    if (!Array.isArray(checks)) checks = [];
+    if (!Array.isArray(refs)) refs = [];
+    var verdict = normalizeVerdict(body.verdict || body.conclusion || body.status);
+    function passed(c) {
+      if (typeof c.passed === 'boolean') return c.passed;
+      if (typeof c.ok === 'boolean') return c.ok;
+      var s = String(c.status || c.result || '').toLowerCase();
+      return !(s.indexOf('fail') >= 0 || s.indexOf('block') >= 0 ||
+               s.indexOf('warn') >= 0 || s === '拦截' || s === '告警');
+    }
+    return {
+      verdict: verdict,
+      summary: body.summary || body.message || ('后端返回结论：' + verdict.toUpperCase()),
+      invoice: {
+        number: invoice.number || invoice.invoice_no || invoice.invoiceNo || '',
+        category: invoice.category || invoice.expense_type || '',
+        total: Number(invoice.total || invoice.total_amount || 0) || 0,
+        extractor: invoice.extractor || body.extractor || 'backend'
+      },
+      checks: checks.map(function (c) {
+        var ok = passed(c);
+        return {
+          title: c.title || c.rule || c.name || '检查项',
+          passed: ok,
+          severity: c.severity || (ok ? 'info' : 'block'),
+          message: c.message || c.reason || c.detail || ''
+        };
+      }),
+      policy_refs: refs.map(function (r) {
+        return {
+          clause_id: r.clause_id || r.id || '',
+          title: r.title || r.name || '',
+          body: r.body || r.text || r.content || '',
+          score: r.score == null ? 0 : r.score,
+          limit: r.limit == null ? null : r.limit
+        };
+      })
+    };
+  }
+
+  function status(state, text) {
+    LIVE = state === 'live';
+    var mode = $('mode');
+    mode.textContent = state === 'live' ? '实时 API'
+      : (state === 'error' ? '连接失败' : (state === 'connecting' ? '连接中' : '离线预览'));
+    mode.className = 'mode' + (state === 'live' ? '' : ' offline');
+    $('conn-dot').className = 'dot ' + (state === 'offline' ? '' : state);
+    $('conn-status').textContent = text;
+    $('hint').textContent = LIVE
+      ? '已连接 ' + baseUrl() + '，可编辑文本并提交真实审核'
+      : '离线预览展示预生成结果；填入后端地址后点「连接」';
+    $('reset').hidden = !LIVE;
+    $('pull').hidden = !LIVE || !(BACKEND && BACKEND.endpoints && BACKEND.endpoints.invoices);
+    $('disconnect').disabled = !LIVE && state !== 'error';
+    $('connect').disabled = state === 'connecting';
+  }
 
   function tagOf(item) {
     if (item.passed) return '<span class="tag">通过</span>';
@@ -212,35 +333,105 @@ window.DEMO_DATA = {"samples": [{"name": "amount_mismatch.json", "label": "amoun
     $('raw').value = item.raw_text;
     $('sample-note').textContent = item.note || '';
     alert('');
-    if (autoRender && !LIVE) render(DATA.reports[name]);
+    if (autoRender && !LIVE) {
+      var cached = DATA.reports[name];
+      if (cached) render(normalizeReport(cached));
+      else alert('该票据来自后端，离线模式没有预生成结果。点「连接」后即可真实审核。');
+    }
   }
 
-  function setMode(live) {
-    LIVE = live;
-    $('mode').textContent = live ? '实时 API' : '离线预览';
-    $('mode').className = 'mode' + (live ? '' : ' offline');
-    $('hint').textContent = live ? '可编辑文本并提交真实审核' : '离线预览展示预生成结果';
-    $('reset').hidden = !live;
-  }
-
-  async function detectMode() {
+  async function probe(base) {
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 3500) : null;
     try {
-      var res = await fetch('/api/health', {cache: 'no-store'});
+      var options = {cache: 'no-store'};
+      if (controller) options.signal = controller.signal;
+      var res = await fetch(base.replace(/\/+$/, '') + '/api/health', options);
+      if (!res.ok) throw new Error('健康检查返回 HTTP ' + res.status);
       var info = await res.json();
-      if (res.ok && info.mode === 'live') {
-        var samplesRes = await fetch('/api/samples', {cache: 'no-store'});
-        var payload = await samplesRes.json();
-        if (payload.samples && payload.samples.length) {
-          var keep = $('sample').value;
-          DATA.samples = payload.samples;
-          fillSelect(keep);
-        }
-        setMode(true);
-        loadSample(false);
-        return;
+      if (info.mode !== 'live' && info.status !== 'ok') {
+        throw new Error('响应不符合后端契约 v1');
       }
-    } catch (e) { /* 静态预览走离线模式 */ }
-    setMode(false);
+      return info;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  function reasonOf(e) {
+    if (!e) return '未知错误';
+    if (e.name === 'AbortError') return '连接超时';
+    if (e instanceof TypeError || /failed to fetch|networkerror/i.test(e.message || '')) {
+      return '网络不可达或 CORS 未放行';
+    }
+    return e.message || String(e);
+  }
+
+  async function establish(base, info) {
+    $('baseurl').value = base;
+    persistBase(base);
+    BACKEND = info;
+    // 样本列表是可选能力：外部后端没实现就保留内置样本
+    try {
+      var res = await fetch(base + '/api/samples', {cache: 'no-store'});
+      var payload = await res.json();
+      if (payload.samples && payload.samples.length) {
+        var keep = $('sample').value;
+        DATA.samples = payload.samples;
+        fillSelect(keep);
+      }
+    } catch (e) { /* 可选接口，忽略 */ }
+    status('live', '已连接 ' + base + ' · ' + (info.service || '后端服务') +
+      (info.version ? ' v' + info.version : '') + ' · 契约 ' + (info.contract || 'v1') +
+      (info.cors === false ? ' · 注意：后端未声明 CORS' : ''));
+    loadSample(false);
+    await run();
+  }
+
+  async function connect(manual) {
+    var base = baseUrl();
+    status('connecting', '正在连接 ' + base + ' …');
+    try {
+      var info = await probe(base);
+      await establish(base, info);
+      alert('');
+    } catch (e) {
+      var reason = reasonOf(e);
+      BACKEND = null;
+      status('error', '无法连接 ' + base + '：' + reason +
+        '。请确认服务已启动、Base URL 正确，且后端已开启 CORS（契约见 docs/backend-contract.md）。');
+      if (manual) alert('连接失败：' + reason);
+    }
+  }
+
+  function disconnect() {
+    BACKEND = null;
+    DATA.samples = BUILTIN.samples;
+    DATA.reports = BUILTIN.reports;
+    fillSelect('duplicate.json');
+    loadSample(true);
+    status('offline', '离线预览模式：展示内置 6 个样本的预生成报告，不依赖后端。');
+    alert('');
+  }
+
+  async function boot() {
+    $('baseurl').value = savedBase();
+    fillSelect();
+    loadSample(true);
+    var candidates = [];
+    if (SAME_ORIGIN) candidates.push(location.origin);
+    var saved = savedBase();
+    if (candidates.indexOf(saved) < 0) candidates.push(saved);
+    if (candidates.indexOf(DEFAULT_BASE) < 0) candidates.push(DEFAULT_BASE);
+
+    for (var i = 0; i < candidates.length; i++) {
+      try {
+        var info = await probe(candidates[i]);
+        await establish(candidates[i], info);
+        return;
+      } catch (e) { /* 依次尝试下一个候选地址 */ }
+    }
+    status('offline', '未检测到后端。启动 python -m invoice_audit.cli --serve 后点「连接」，或把你的后端 Base URL 填在右侧。');
   }
 
   async function run() {
@@ -252,10 +443,12 @@ window.DEMO_DATA = {"samples": [{"name": "amount_mismatch.json", "label": "amoun
 
     if (!LIVE) {
       if (edited) {
-        alert('离线预览仅展示内置样本的预生成结果。运行 python -m invoice_audit.cli --serve 后，即可审核任意票据文本。');
+        alert('离线预览只展示内置样本的预生成结果。填入后端 Base URL 并点「连接」，即可审核任意票据文本。');
         return;
       }
-      render(DATA.reports[name]);
+      var cached = DATA.reports[name];
+      if (!cached) { alert('该票据没有预生成报告，请连接后端后审核。'); return; }
+      render(normalizeReport(cached));
       alert('');
       return;
     }
@@ -263,17 +456,19 @@ window.DEMO_DATA = {"samples": [{"name": "amount_mismatch.json", "label": "amoun
     $('run').disabled = true;
     $('run').textContent = '审核中…';
     try {
-      var res = await fetch('/api/audit', {
+      var res = await fetch(apiUrl('/api/audit'), {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({raw_text: raw, source: name})
+        body: JSON.stringify({raw_text: raw, source: name, invoice_id: (item && item.id) || undefined})
       });
       var data = await res.json();
-      if (!res.ok) throw new Error(data.error || '请求失败');
-      render(data);
+      if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      render(normalizeReport(data));
       alert('');
     } catch (e) {
-      alert('审核失败：' + e.message);
+      var reason = reasonOf(e);
+      alert('审核请求失败：' + reason + '。可点「连接」重新检测后端。');
+      status('error', '审核请求失败：' + reason + ' · 后端 ' + baseUrl());
     } finally {
       $('run').disabled = false;
       $('run').textContent = '开始审核';
@@ -282,14 +477,31 @@ window.DEMO_DATA = {"samples": [{"name": "amount_mismatch.json", "label": "amoun
 
   $('sample').addEventListener('change', function () { loadSample(true); });
   $('run').addEventListener('click', run);
+  $('connect').addEventListener('click', function () { connect(true); });
+  $('disconnect').addEventListener('click', disconnect);
+  $('baseurl').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') connect(true);
+  });
   $('reset').addEventListener('click', async function () {
-    try { await fetch('/api/reset', {method: 'POST'}); alert('查重库已重置，可重新演示。'); }
-    catch (e) { alert('重置失败：' + e.message); }
+    try {
+      var res = await fetch(apiUrl('/api/reset'), {method: 'POST'});
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      alert('查重库已重置，可重新演示。');
+    } catch (e) { alert('重置失败：' + reasonOf(e)); }
+  });
+  $('pull').addEventListener('click', async function () {
+    try {
+      var res = await fetch(apiUrl('/api/invoices'), {cache: 'no-store'});
+      var payload = await res.json();
+      if (!payload.invoices || !payload.invoices.length) throw new Error('后端未返回票据');
+      DATA.samples = payload.invoices;
+      fillSelect();
+      loadSample(false);
+      alert('已从后端载入 ' + payload.invoices.length + ' 张待审票据，点「开始审核」查看结果。');
+    } catch (e) { alert('拉取失败：' + reasonOf(e)); }
   });
 
-  fillSelect();
-  loadSample(true);
-  detectMode();
+  boot();
 })();
 </script>
 </body>

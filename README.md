@@ -44,7 +44,7 @@ python -m invoice_audit.cli --input data/samples/duplicate.json --format json
 # 一键演示（依次跑 6 个样本并打印结论）
 python -m invoice_audit.cli --demo
 
-# 启动本地 Web 演示页，浏览器打开 http://127.0.0.1:8000
+# 启动本地 Web 服务，页面可在本机或任意位置通过 Base URL 连接
 python -m invoice_audit.cli --serve
 ```
 
@@ -83,19 +83,31 @@ python -m unittest discover -s tests -v
 - P-005 票据合规通用要求：重复票据不予受理…
 ```
 
-## Web 演示页
+## Web 演示页与后端连接
 
-`web/index.html` 是一个**自包含的单文件页面**，不需要启动服务，双击即可打开。它内置了 6 个样本的真实审核结果，可切换样本查看结论卡片、逐条检查明细和命中的制度条款，适合直接当项目展示页或截图放进 README。离线模式下会标明「离线预览」。
+`web/index.html` 是**自包含的单文件页面**：CSS、JS 和 6 个样本的真实审核结果全部内联，双击即可打开，不依赖服务、不联网。适合直接当项目展示页或截图放进 README。它有两种状态：
 
-想审核**自己粘贴的票据文本**，启动本地服务：
+| 状态 | 触发条件 | 能做什么 |
+| --- | --- | --- |
+| 离线预览 | 没检测到后端 | 切换内置样本，查看预生成的结论卡片、检查明细与制度条款 |
+| 实时 API | 连上任意实现契约 v1 的后端 | 编辑任意票据文本提交真实审核、拉取后端待审单据、重置查重库 |
+
+### 连内置 Python 服务
 
 ```bash
 python -m invoice_audit.cli --serve --port 8000
+# 正式部署收紧跨域白名单：--cors-origin https://your.example.com
 ```
 
-浏览器打开 `http://127.0.0.1:8000`，页面右上角会变成「实时 API」。此时可以编辑左侧票据文本并点「开始审核」，由后端真实调用 `AuditAgent`；「重置查重库」用于清空本次会话累计的指纹，方便反复演示查重。
+浏览器打开 `http://127.0.0.1:8000`；也可以双击 `web/index.html`，在页面顶部「Base URL」填 `http://127.0.0.1:8000` 再点「连接」。状态灯变绿、右上角显示「实时 API」即连上，地址会记在浏览器本地，下次自动重试。
 
-提供的接口：`GET /api/health`、`GET /api/samples`、`POST /api/audit`、`POST /api/reset`。服务用标准库 `http.server` 实现，只绑定 `127.0.0.1`，没有认证，**不要暴露到公网**。改动样本或制度后运行 `python web/build_page_data.py` 即可刷新页面内置的离线数据。
+### 连你自己的后端
+
+页面**不绑定特定后端**：顶部 Base URL 可填任意地址（末尾不要带 `/api`），只要实现 [REST 契约 v1](docs/backend-contract.md) 的两个必需接口 `GET /api/health` 与 `POST /api/audit` 即可。契约文档包含完整字段、字段别名表、curl 自测命令，以及一份 **SpringBoot Controller 示例**（Java 8 兼容、虚构包名与字段）。
+
+关键点：页面常以 `file://` 打开且请求体是 JSON，浏览器会发 CORS 预检，所以后端必须处理 `OPTIONS` 并在所有响应带上 `Access-Control-Allow-*`。内置服务默认允许 `*`，正式部署请用 `--cors-origin` 收紧。
+
+提供的接口：`GET /api/health`、`GET /api/samples`、`GET /api/invoices`、`POST /api/audit`、`POST /api/reset`。服务用标准库 `http.server` 实现，默认只绑定 `127.0.0.1`，没有认证，**不要暴露到公网**。改动样本或制度后运行 `python web/build_page_data.py` 即可刷新页面内置的离线数据。
 
 ## 内置规则
 
@@ -138,12 +150,13 @@ invoice_audit/
   policy.py      报销制度知识库与轻量检索
   agent.py       流水线编排与结论判定
   report.py      Markdown / JSON 渲染
-  cli.py         命令行入口（含 --serve）
-  webapp.py      标准库 HTTP 演示服务
+  cli.py         命令行入口（含 --serve / --cors-origin）
+  webapp.py      标准库 HTTP 服务（REST 契约 v1 + CORS 预检）
 policies/        合成制度条文（Markdown，按节解析）
 data/            合成票据样本与历史票据指纹库
-web/             自包含交互演示页 + 离线数据生成脚本
-tests/           规则与链路测试
+web/             自包含交互页（可配置后端地址）+ 离线数据生成脚本
+docs/            后端对接契约与 SpringBoot 示例
+tests/           规则、链路与接口测试
 examples/        可编程调用示例
 reports/         CLI 生成的报告（默认不入库）
 ```
@@ -153,10 +166,10 @@ reports/         CLI 生成的报告（默认不入库）
 - [x] 零依赖可运行的核心链路
 - [x] 可解释报告与制度条款引用
 - [x] Web 演示界面（单文件离线预览 + 零依赖本地服务）
+- [x] 页面可配置后端地址 / REST 契约 v1 / CORS 跨域
 - [ ] 真实 OCR / 视觉大模型适配器
 - [ ] 向量数据库检索（替换关键词检索）
 - [ ] 评测集与准确率基准
-- [ ] Web 演示界面
 
 ## 说明
 

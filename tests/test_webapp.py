@@ -51,6 +51,20 @@ class WebAppTests(unittest.TestCase):
         with urllib.request.urlopen(request, timeout=5) as response:
             return response.status, json.loads(response.read().decode("utf-8"))
 
+    def request(self, path: str, method: str = "GET", payload=None, headers=None):
+        """返回 (status, headers, body)，用于检查 CORS 头与预检响应。"""
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
+        request_headers = {"Content-Type": "application/json"}
+        request_headers.update(headers or {})
+        request = urllib.request.Request(
+            self.url(path), data=data, headers=request_headers, method=method,
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return response.status, response.headers, response.read()
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.headers, exc.read()
+
     def sample(self, name: str) -> str:
         return next(item["raw_text"] for item in read_samples() if item["name"] == name)
 
@@ -116,6 +130,91 @@ class WebAppTests(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as ctx:
             self.get("/api/nope")
         self.assertEqual(ctx.exception.code, 404)
+
+    def test_health_declares_contract_v1(self):
+        status, _, body = self.get("/api/health")
+        info = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(info["status"], "ok")
+        self.assertEqual(info["contract"], "v1")
+        self.assertTrue(info["cors"])
+        self.assertEqual(info["endpoints"]["audit"], "POST /api/audit")
+        self.assertIn("invoices", info["endpoints"])
+
+    def test_options_preflight_returns_cors_headers(self):
+        status, headers, body = self.request(
+            "/api/audit", method="OPTIONS",
+            headers={
+                "Origin": "null",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+            },
+        )
+        self.assertEqual(status, 204)
+        self.assertEqual(body, b"")
+        self.assertEqual(headers.get("Access-Control-Allow-Origin"), "*")
+        self.assertIn("POST", headers.get("Access-Control-Allow-Methods", ""))
+        self.assertIn("Content-Type", headers.get("Access-Control-Allow-Headers", ""))
+
+    def test_cors_header_present_on_get_and_post(self):
+        _, get_headers, _ = self.request("/api/health", headers={"Origin": "null"})
+        self.assertEqual(get_headers.get("Access-Control-Allow-Origin"), "*")
+        _, post_headers, _ = self.request(
+            "/api/audit", method="POST",
+            payload={"raw_text": self.sample("normal.json")},
+            headers={"Origin": "null"},
+        )
+        self.assertEqual(post_headers.get("Access-Control-Allow-Origin"), "*")
+
+    def test_invoices_endpoint(self):
+        status, _, body = self.get("/api/invoices")
+        payload = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(payload["invoices"]), 6)
+        self.assertTrue(payload["invoices"][0]["id"].startswith("DEMO-"))
+        self.assertIn("raw_text", payload["invoices"][0])
+
+    def test_audit_accepts_invoice_id_only(self):
+        _, _, body = self.get("/api/invoices")
+        invoices = json.loads(body)["invoices"]
+        normal = next(item for item in invoices if item["name"].endswith("normal.json"))
+        status, report = self.post("/api/audit", {"invoice_id": normal["id"]})
+        self.assertEqual(status, 200)
+        self.assertEqual(report["verdict"], "pass")
+        self.assertEqual(len(report["checks"]), 8)
+
+    def test_audit_rejects_empty_body(self):
+        status, _, body = self.request("/api/audit", method="POST", payload={})
+        self.assertEqual(status, 400)
+        self.assertIn("error", json.loads(body))
+
+    def test_cors_whitelist_blocks_other_origins(self):
+        httpd = DemoServer(
+            ("127.0.0.1", 0), DemoHandler, cors_origins="http://allowed.example",
+        )
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        try:
+            blocked = urllib.request.Request(
+                "http://127.0.0.1:%d/api/health" % port,
+                headers={"Origin": "http://other.example"}, method="GET",
+            )
+            with urllib.request.urlopen(blocked, timeout=5) as response:
+                self.assertIsNone(response.headers.get("Access-Control-Allow-Origin"))
+            allowed = urllib.request.Request(
+                "http://127.0.0.1:%d/api/health" % port,
+                headers={"Origin": "http://allowed.example"}, method="GET",
+            )
+            with urllib.request.urlopen(allowed, timeout=5) as response:
+                self.assertEqual(
+                    response.headers.get("Access-Control-Allow-Origin"),
+                    "http://allowed.example",
+                )
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            thread.join(timeout=3)
 
 
 if __name__ == "__main__":
