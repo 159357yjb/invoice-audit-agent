@@ -2,18 +2,25 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
+import tempfile
 import threading
 import unittest
 import urllib.error
 import urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from invoice_audit.rag import LocalEmbedder, RAGEngine, cosine  # noqa: E402
+from invoice_audit.rag import (  # noqa: E402
+    DOC_DIR, LocalEmbedder, RAGEngine, RemoteEmbedder, cosine,
+    default_doc_dir, remote_embedding_enabled,
+)
 from invoice_audit.webapp import DemoHandler, DemoServer, read_samples  # noqa: E402
 from invoice_audit.workflow import (  # noqa: E402
     InMemoryBusinessSink, WorkflowEngine, WorkflowError, list_definitions, load_definitions,
@@ -63,6 +70,114 @@ class RagTests(unittest.TestCase):
         vector = embedder.embed("餐饮报销制度")
         self.assertEqual(cosine(vector, vector) > 0.99, True)
         self.assertEqual(len(vector), 256)
+
+
+class _EmbeddingHandler(BaseHTTPRequestHandler):
+    received: dict = {}
+
+    def do_POST(self):  # noqa: N802
+        length = int(self.headers.get("Content-Length", 0) or 0)
+        self.rfile.read(length)
+        _EmbeddingHandler.received = {
+            "auth": self.headers.get("Authorization"),
+            "path": self.path,
+        }
+        body = json.dumps({"data": [{"embedding": [0.1, 0.2, 0.3]}]}).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+class RagSourceTests(unittest.TestCase):
+    """密钥与知识库来源：独立配置、本地免密端点、仓库外语料。"""
+
+    EMPTY = {
+        "INVOICE_LLM_API_KEY": "",
+        "INVOICE_LLM_BASE_URL": "https://api.openai.com/v1",
+        "INVOICE_EMBEDDING_BASE_URL": "",
+        "INVOICE_EMBEDDING_API_KEY": "",
+        "INVOICE_DOC_DIR": "",
+    }
+
+    def test_no_key_and_no_endpoint_means_no_remote_call(self):
+        with patch.dict(os.environ, self.EMPTY):
+            self.assertFalse(remote_embedding_enabled())
+            self.assertEqual(RAGEngine(use_llm=True).mode, "local-hash")
+
+    def test_embedding_config_is_independent_from_chat_config(self):
+        with patch.dict(os.environ, self.EMPTY, clear=False):
+            with patch.dict(os.environ, {
+                "INVOICE_LLM_BASE_URL": "https://chat.example/v1",
+                "INVOICE_LLM_API_KEY": "chat-key",
+                "INVOICE_EMBEDDING_BASE_URL": "https://embed.example/v1",
+                "INVOICE_EMBEDDING_API_KEY": "embed-key",
+                "INVOICE_EMBEDDING_MODEL": "my-embed",
+            }):
+                embedder = RemoteEmbedder()
+                self.assertEqual(embedder.base_url, "https://embed.example/v1")
+                self.assertEqual(embedder.api_key, "embed-key")
+                self.assertEqual(embedder.model, "my-embed")
+                self.assertTrue(remote_embedding_enabled())
+
+    def test_falls_back_to_chat_config_when_embedding_not_set(self):
+        with patch.dict(os.environ, self.EMPTY, clear=False):
+            with patch.dict(os.environ, {
+                "INVOICE_LLM_BASE_URL": "https://chat.example/v1",
+                "INVOICE_LLM_API_KEY": "chat-key",
+            }):
+                embedder = RemoteEmbedder()
+                self.assertEqual(embedder.base_url, "https://chat.example/v1")
+                self.assertEqual(embedder.api_key, "chat-key")
+
+    def test_local_endpoint_works_without_api_key(self):
+        server = HTTPServer(("127.0.0.1", 0), _EmbeddingHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = "http://127.0.0.1:%d/v1" % server.server_address[1]
+        try:
+            with patch.dict(os.environ, self.EMPTY):
+                vector = RemoteEmbedder(base_url=base, api_key="").embed("测试条款")
+                self.assertEqual(vector, [0.1, 0.2, 0.3])
+                self.assertIsNone(_EmbeddingHandler.received["auth"])
+                self.assertEqual(_EmbeddingHandler.received["path"], "/v1/embeddings")
+
+            RemoteEmbedder(base_url=base, api_key="local-key").embed("测试条款")
+            self.assertEqual(_EmbeddingHandler.received["auth"], "Bearer local-key")
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=3)
+
+    def test_missing_key_raises_instead_of_hitting_public_endpoint(self):
+        from invoice_audit.rag import EmbeddingUnavailable
+        with patch.dict(os.environ, self.EMPTY):
+            with self.assertRaises(EmbeddingUnavailable):
+                RemoteEmbedder().embed("测试条款")
+
+    def test_doc_dir_can_point_outside_the_repository(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "policy.md").write_text(
+                "## X-001 测试条款\n\n差旅交通报销不得超过 500 元，超额需书面说明。\n",
+                encoding="utf-8",
+            )
+            with patch.dict(os.environ, {"INVOICE_DOC_DIR": folder}):
+                self.assertEqual(default_doc_dir(), Path(folder))
+                engine = RAGEngine()
+                self.assertEqual(engine.doc_dir, Path(folder))
+                self.assertEqual(engine.chunk_count(), 1)
+                self.assertIn("X-001", engine.retrieve("差旅报销额度", 1)[0]["section"])
+
+    def test_default_corpus_is_bundled_synthetic_docs(self):
+        with patch.dict(os.environ, {"INVOICE_DOC_DIR": ""}):
+            engine = RAGEngine()
+            self.assertEqual(engine.doc_dir, DOC_DIR)
+            self.assertEqual(engine.mode, "local-hash")
+            self.assertGreater(engine.chunk_count(), 15)
 
 
 class WorkflowTests(unittest.TestCase):

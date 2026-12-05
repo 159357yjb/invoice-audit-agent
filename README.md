@@ -90,8 +90,16 @@ python -m invoice_audit.cli --serve --port 8000
 
 - 语料在 `data/docs/`：报销制度、合同审查要点、档案归档规范、差旅标准，全部为合成文本。
 - 流程：文档切片 → 向量化 → 余弦检索 → top-k 片段，返回 `chunk_id`、`section`、`text`、`score`，结论可溯源。
-- 默认 `LocalEmbedder`（词频哈希向量，词面匹配，零依赖）；配 `INVOICE_LLM_API_KEY` 并切到 AI 模式后改用 OpenAI 兼容 `/embeddings` 做语义检索，调用失败自动回退。
+- 默认 `LocalEmbedder`（词频哈希向量，词面匹配，零依赖）；切到 AI 模式且配置了 embedding 服务后改用 OpenAI 兼容 `/embeddings` 做语义检索，调用失败自动回退。
 - 接口：`POST /api/rag/ask`，返回抽取式答案（`extractive`）或生成式答案（`llm`），生成失败回退抽取式。
+
+### 密钥与知识库从哪来
+
+**仓库里没有任何密钥。** `.env.example` 只是空模板，`.env` 不存在且已被 git 忽略。要用真模型，需自行申请 OpenAI 兼容服务（云厂商，或本机 Ollama / vLLM），把地址与 key 填进 `.env`；原业务系统里那些明文第三方密钥与本仓库无关，不要复制过来。对话模型和向量模型往往不是同一个端点或密钥，因此 `INVOICE_EMBEDDING_BASE_URL` / `INVOICE_EMBEDDING_API_KEY` 可以单独配置；只填端点、不填 key 时支持本地免密服务。某服务只提供 chat 没有 `/embeddings` 时，检索会自动回退到 `local-hash`。
+
+**知识库目前全是合成文本。** `data/docs/` 的 4 篇 Markdown（报销制度 / 合同审查 / 档案归档 / 差旅标准）与 `policies/sample_policy.md` 都是为演示写的虚构条文，餐饮 300 元、住宿 800 元、90 天时效等数字均为演示值，不对应任何真实组织的制度。索引在进程启动时从本地目录全量重建，代码里没有任何从外部系统拉取或同步文档的逻辑。
+
+接真实知识库：把可公开的制度文档脱敏后放在**仓库外**的目录，用 `INVOICE_DOC_DIR` 指向它（不会被 git 跟踪），重启服务即重建索引。文档量大或需要增量更新时，应换成向量数据库与定期同步任务。
 
 > `local-hash` 不是语义向量，同义表述可能召回不准。这是刻意保留的「无密钥也能跑」降级路径，正式使用请配置 embedding 模型或换成向量数据库。
 
@@ -144,7 +152,10 @@ python -m invoice_audit.cli --input data/samples/normal.json --llm
 | `INVOICE_LLM_BASE_URL` | OpenAI 兼容端点 | `https://api.openai.com/v1` |
 | `INVOICE_LLM_API_KEY` | API Key | 空 |
 | `INVOICE_LLM_MODEL` | 对话模型 | `gpt-4o-mini` |
+| `INVOICE_EMBEDDING_BASE_URL` | 向量服务独立端点（可与对话模型不同） | 回落 `INVOICE_LLM_BASE_URL` |
+| `INVOICE_EMBEDDING_API_KEY` | 向量服务独立密钥 | 回落 `INVOICE_LLM_API_KEY` |
 | `INVOICE_EMBEDDING_MODEL` | 文档向量模型 | `text-embedding-3-small` |
+| `INVOICE_DOC_DIR` | 知识库语料目录（可指向仓库外） | `data/docs/` |
 | `INVOICE_BUSINESS_CALLBACK_URL` | 工作流结论回写地址 | 空（内存 sink） |
 
 网页上也可以直接切换「AI 抽取 / 规则抽取」，无需重启服务。没配密钥时会自动回退到正则抽取，报告里标注 `regex-fallback`。

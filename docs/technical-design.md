@@ -231,6 +231,10 @@ flowchart LR
 | 问答 | 默认抽取式（直接列出命中条款原文）；启用 LLM 时生成式回答，失败回落 `extractive-fallback` |
 | 溯源 | 每个结果保留 `chunk_id` / `doc_id` / `title` / `section` / `text` / `score` |
 
+**输入来源**：当前语料是 `data/docs/` 下 4 篇**为演示编写的合成文本**（报销制度 / 合同审查 / 档案归档 / 差旅标准），限额与时效均为演示值，不来自任何真实业务系统；代码里没有从对象存储、档案系统或数据库同步文档的逻辑，索引在进程启动时从本地 Markdown 全量重建、驻留内存。生产接入时，真实制度文档应经脱敏后放在**仓库外**目录，用 `INVOICE_DOC_DIR` 指定，避免进入公开仓库。
+
+**密钥来源**：仓库不附带任何密钥，`.env.example` 是空模板，`.env` 被忽略。真模型需由使用方自行申请 OpenAI 兼容服务或指向本地 Ollama / vLLM；对话与向量可分别配置端点与密钥（`INVOICE_EMBEDDING_BASE_URL` / `INVOICE_EMBEDDING_API_KEY`），本地免密服务只需填端点。源系统内历史上以明文存放的第三方密钥不属于本方案输入，不得复制过来。
+
 **必须如实说明的局限**：`local-hash` 是**词面向量，不是语义向量**，同义表述可能召回不准。它是「无密钥也能跑」的降级路径，生产使用应配置真 embedding 模型或替换为向量数据库。
 
 ### 4.5 工作流引擎
@@ -412,7 +416,10 @@ INVOICE_BUSINESS_CALLBACK_URL=http://127.0.0.1:8100/api/callback \
 | `INVOICE_LLM_BASE_URL` | OpenAI 兼容端点 | `https://api.openai.com/v1` |
 | `INVOICE_LLM_API_KEY` | 模型密钥（不入库） | 空 |
 | `INVOICE_LLM_MODEL` | 对话模型 | `gpt-4o-mini` |
+| `INVOICE_EMBEDDING_BASE_URL` | 向量服务独立端点（chat 与 embedding 常不同源） | 回落 `INVOICE_LLM_BASE_URL` |
+| `INVOICE_EMBEDDING_API_KEY` | 向量服务独立密钥 | 回落 `INVOICE_LLM_API_KEY` |
 | `INVOICE_EMBEDDING_MODEL` | 文档向量模型 | `text-embedding-3-small` |
+| `INVOICE_DOC_DIR` | 知识库语料目录，可指向仓库外的真实制度文档 | `data/docs/`（合成） |
 | `INVOICE_BUSINESS_CALLBACK_URL` | 工作流结论回写地址 | 空（内存 sink） |
 
 ### 7.4 命令速查

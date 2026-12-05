@@ -22,6 +22,29 @@ DOC_DIR = ROOT / "data" / "docs"
 LOCAL_DIM = 256
 
 
+def default_doc_dir() -> Path:
+    """语料目录。
+
+    默认用仓库内的合成演示文档；通过 INVOICE_DOC_DIR 可指向仓库外的真实制度文档，
+    这样真实知识库不必（也绝不应该）提交到公开仓库。
+    """
+    configured = os.getenv("INVOICE_DOC_DIR", "").strip()
+    return Path(configured).expanduser() if configured else DOC_DIR
+
+
+def remote_embedding_enabled() -> bool:
+    """是否具备调用远程 embedding 的条件。
+
+    对话模型与向量模型往往是两个不同的服务，这里允许单独配置；
+    显式指定 embedding 端点时可以是无需密钥的本地服务。
+    """
+    return bool(
+        os.getenv("INVOICE_EMBEDDING_BASE_URL")
+        or os.getenv("INVOICE_EMBEDDING_API_KEY")
+        or os.getenv("INVOICE_LLM_API_KEY")
+    )
+
+
 class EmbeddingUnavailable(Exception):
     """远程向量服务不可用，调用方应回退到本地向量。"""
 
@@ -65,23 +88,38 @@ class RemoteEmbedder:
 
     name = "openai-embeddings"
 
-    def __init__(self, base_url: str = "", api_key: str = "", model: str = "", timeout: int = 20) -> None:
-        self.base_url = (base_url or os.getenv("INVOICE_LLM_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
-        self.api_key = api_key or os.getenv("INVOICE_LLM_API_KEY", "")
+    def __init__(
+        self,
+        base_url: str = "",
+        api_key: Optional[str] = None,
+        model: str = "",
+        timeout: int = 20,
+    ) -> None:
+        # 向量服务可与对话模型分开配置；都不填时沿用对话模型端点
+        self.base_url = (
+            base_url
+            or os.getenv("INVOICE_EMBEDDING_BASE_URL", "")
+            or os.getenv("INVOICE_LLM_BASE_URL", "https://api.openai.com/v1")
+        ).rstrip("/")
+        if api_key is None:
+            api_key = os.getenv("INVOICE_EMBEDDING_API_KEY") or os.getenv("INVOICE_LLM_API_KEY", "")
+        self.api_key = api_key
         self.model = model or os.getenv("INVOICE_EMBEDDING_MODEL", "text-embedding-3-small")
         self.timeout = timeout
+        # 本地 Ollama / vLLM 通常不需要密钥，但必须显式指定端点才允许匿名调用
+        self._explicit_endpoint = bool(base_url or os.getenv("INVOICE_EMBEDDING_BASE_URL"))
 
     def embed(self, text: str) -> List[float]:
-        if not self.api_key:
-            raise EmbeddingUnavailable("未配置 INVOICE_LLM_API_KEY")
+        if not self.api_key and not self._explicit_endpoint:
+            raise EmbeddingUnavailable("未配置 embedding 密钥或独立端点")
         body = {"model": self.model, "input": text}
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = "Bearer " + self.api_key
         request = urllib.request.Request(
             self.base_url + "/embeddings",
             data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": "Bearer " + self.api_key,
-            },
+            headers=headers,
             method="POST",
         )
         try:
@@ -157,7 +195,8 @@ class VectorStore:
         self.embedder = embedder
         self.chunks: List[Chunk] = []
 
-    def build_from_dir(self, doc_dir: Path = DOC_DIR) -> int:
+    def build_from_dir(self, doc_dir: Optional[Path] = None) -> int:
+        doc_dir = Path(doc_dir) if doc_dir else default_doc_dir()
         self.chunks = []
         for path in sorted(doc_dir.glob("*.md")):
             title = path.stem.replace("_", " ")
@@ -214,8 +253,10 @@ class RAGEngine:
     """对外提供检索与问答，审核节点与问答接口共用同一份索引。"""
 
     def __init__(self, doc_dir: Optional[Path] = None, use_llm: bool = False) -> None:
-        self.doc_dir = doc_dir or DOC_DIR
-        self.embedder: Any = RemoteEmbedder() if (use_llm and os.getenv("INVOICE_LLM_API_KEY")) else LocalEmbedder()
+        self.doc_dir = Path(doc_dir) if doc_dir else default_doc_dir()
+        self.embedder: Any = (
+            RemoteEmbedder() if (use_llm and remote_embedding_enabled()) else LocalEmbedder()
+        )
         self.store = VectorStore(self.embedder)
         self.fallback = False
         try:
