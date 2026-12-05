@@ -1,7 +1,8 @@
 """检索增强层（RAG）：文档切片 → 向量化 → 相似度检索 → 原文溯源。
 
-默认用零依赖的本地哈希向量（词面匹配，离线可跑）；配置 INVOICE_LLM_API_KEY
-并启用 --llm 后改用 OpenAI 兼容的 /embeddings 做语义检索，失败自动回退。
+默认用零依赖的本地哈希向量（词面匹配，离线可跑）；配置独立的
+INVOICE_EMBEDDING_BASE_URL / INVOICE_EMBEDDING_API_KEY（或沿用对话模型配置）
+并启用 AI 模式后改用 OpenAI 兼容的 /embeddings 做语义检索，失败自动回退。
 
 所有语料都是合成的制度 / 合同 / 档案范文，与任何真实业务系统无关。
 """
@@ -12,6 +13,7 @@ import json
 import math
 import os
 import re
+import sys
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -155,17 +157,23 @@ class Chunk:
 
 
 def split_document(doc_id: str, title: str, text: str, max_chars: int = 260) -> List[Chunk]:
-    """先按小节切，再对过长的小节滑窗切分。"""
+    """先按小节切，再对过长的小节滑窗切分。
+
+    内置语料用 ``##`` 分节，一级标题只是文档标题与说明，不进索引；但真实制度文档
+    常写成「一级标题 + 正文」。此时把一级标题当作条款本身，避免整篇被跳过、
+    外部知识库静默变空。
+    """
     chunks: List[Chunk] = []
     sections = re.split(r"(?=^#{1,3}\s)", text.strip(), flags=re.M)
+    has_subsections = any(re.match(r"^#{2,3}\s", line) for line in text.splitlines())
     index = 0
     for raw_section in sections:
         block = raw_section.strip()
         if not block:
             continue
         lines = block.splitlines()
-        if lines[0].startswith("# "):
-            # 文档级一级标题与介绍段不是条款，不进索引
+        if lines[0].startswith("# ") and has_subsections:
+            # 有明确小节结构时，文档级一级标题与介绍段不是条款，不进索引
             continue
         section = lines[0].lstrip("#").strip() if lines[0].startswith("#") else title
         body = "\n".join(lines[1:]).strip() if lines[0].startswith("#") else block
@@ -198,12 +206,20 @@ class VectorStore:
     def build_from_dir(self, doc_dir: Optional[Path] = None) -> int:
         doc_dir = Path(doc_dir) if doc_dir else default_doc_dir()
         self.chunks = []
-        for path in sorted(doc_dir.glob("*.md")):
+        files = sorted(doc_dir.glob("*.md"))
+        for path in files:
             title = path.stem.replace("_", " ")
             for chunk in split_document(path.stem, title, path.read_text(encoding="utf-8")):
                 # 条款标题重复两次，提高标题词在检索中的权重
                 chunk.vector = self.embedder.embed((chunk.section + " ") * 2 + chunk.text)
                 self.chunks.append(chunk)
+        if not self.chunks:
+            # 配错 INVOICE_DOC_DIR 或文档格式不兼容时，不能让知识库静默变空
+            print(
+                "[invoice_audit] 警告：语料目录 %s 未建立任何索引片段（.md 文件 %d 个），"
+                "请检查目录与文档正文。" % (doc_dir, len(files)),
+                file=sys.stderr,
+            )
         return len(self.chunks)
 
     def search(self, query: str, top_k: int = 3) -> List[Dict[str, Any]]:

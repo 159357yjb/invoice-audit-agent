@@ -26,7 +26,7 @@
 | 接口 | REST 契约 v1 共 11 个接口，最小接入只需 2 个 |
 | 前端 | 单文件自包含页面，离线预览 + 可配置 Base URL 连任意后端 |
 | 对接 | Activiti `ServiceTask` + 排他网关；另有模拟业务系统承担联调替身 |
-| 质量 | 47 项单元测试全过，端到端闭环已跑通 |
+| 质量 | 62 项单元测试全过，端到端闭环已跑通 |
 | 依赖 | 核心链路 **0 个第三方包**；配模型密钥后自动启用 LLM / 真 embedding |
 
 ---
@@ -224,7 +224,7 @@ flowchart LR
 
 | 环节 | 实现 |
 | --- | --- |
-| 切片 | `split_document()`：先按 Markdown 小节切，丢弃文档级一级标题（避免标题噪声），超 260 字滑窗再切 |
+| 切片 | `split_document()`：先按 Markdown 小节切；文档存在 `##`/`###` 小节时丢弃文档级一级标题（避免标题噪声），若文档只有一级标题或纯文本则把该标题/全文当作条款本身，避免外部语料被整篇跳过；超 260 字滑窗再切。目录无片段时启动日志告警 |
 | 加权 | 索引时把小节标题重复两次再拼正文，提高条款标题词权重 |
 | 向量 | `LocalEmbedder`（256 维词频哈希，中文取单字 + 二元组）或 `RemoteEmbedder`（OpenAI 兼容 `/embeddings`） |
 | 检索 | 余弦相似度排序，`score > 0` 才返回；工作流检索时把未通过的规则名重复两次以聚焦风险 |
@@ -467,13 +467,14 @@ python -m unittest discover -s tests -v                        # 全量测试
 
 ## 9. 测试与验收
 
-### 9.1 测试体系（47 项，全过）
+### 9.1 测试体系（62 项，全过）
 
 | 测试文件 | 覆盖 |
 | --- | --- |
 | `tests/test_rules.py` | 规则引擎、金额 / 税率 / 时效 / 查重 / 限额 / 报告渲染 |
 | `tests/test_webapp.py` | REST 契约、CORS 预检、字段别名、`invoice_id` 审核、模式切换、页面托管 |
-| `tests/test_ai_capabilities.py` | 文档切片与向量、检索质量、问答模式与回退、流程分支、暂停恢复、回写、AI 接口 |
+| `tests/test_ai_capabilities.py` | 文档切片与向量、检索质量、外部语料目录、一级标题/纯文本兼容、问答模式与回退、流程分支、暂停恢复、回写、AI 接口 |
+| `tests/test_config.py` | 独立 embedding 配置、免密本地端点、仓库外语料目录、`.env` 加载与优先级 |
 
 另有 Python 全量 `compileall`、页面 JS `node --check`、`web/build_page_data.py` 幂等校验，以及浏览器环境模拟（`file://` 与 `http://` 两种打开方式均自动进入「实时 API」）。
 
@@ -537,7 +538,7 @@ policies/             规则限额用的合成制度
 web/                  自包含页面 + 离线数据生成脚本
 adapters/             模拟业务系统（生产时替换）
 docs/                 backend-contract / activiti-integration / technical-design
-tests/                47 项单元测试
+tests/                62 项单元测试
 examples/ reports/    编程示例 / 生成的报告（不入库）
 ```
 

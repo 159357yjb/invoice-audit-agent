@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:
 
 from invoice_audit.rag import (  # noqa: E402
     DOC_DIR, LocalEmbedder, RAGEngine, RemoteEmbedder, cosine,
-    default_doc_dir, remote_embedding_enabled,
+    default_doc_dir, remote_embedding_enabled, split_document,
 )
 from invoice_audit.webapp import DemoHandler, DemoServer, read_samples  # noqa: E402
 from invoice_audit.workflow import (  # noqa: E402
@@ -70,6 +70,38 @@ class RagTests(unittest.TestCase):
         vector = embedder.embed("餐饮报销制度")
         self.assertEqual(cosine(vector, vector) > 0.99, True)
         self.assertEqual(len(vector), 256)
+
+    def test_single_h1_document_is_indexed(self):
+        """真实制度文档常写成「一级标题 + 正文」，不能整篇被跳过。"""
+        chunks = split_document(
+            "only", "only",
+            "# 验证条款\n\n差旅交通凭据须在行程结束后五个工作日内提交。\n",
+        )
+        self.assertEqual(len(chunks), 1)
+        self.assertEqual(chunks[0].section, "验证条款")
+        self.assertIn("五个工作日", chunks[0].text)
+
+    def test_plain_text_document_is_indexed(self):
+        chunks = split_document("plain", "plain", "差旅交通凭据须在行程结束后五个工作日内提交。")
+        self.assertEqual(len(chunks), 1)
+
+    def test_h1_intro_skipped_when_subsections_exist(self):
+        text = "# 报销制度\n\n这是文档说明段。\n\n## P-001 额度\n\n餐饮不超过 300 元。\n"
+        chunks = split_document("policy", "policy", text)
+        self.assertEqual([chunk.section for chunk in chunks], ["P-001 额度"])
+
+    def test_external_doc_dir_builds_searchable_index(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "only.md"
+            path.write_text(
+                "# 验证条款\n\n差旅交通凭据须在行程结束后五个工作日内提交。\n",
+                encoding="utf-8",
+            )
+            engine = RAGEngine(doc_dir=Path(folder))
+            self.assertEqual(engine.chunk_count(), 1)
+            hits = engine.retrieve("差旅交通凭据几天内提交", 2)
+            self.assertTrue(hits)
+            self.assertIn("验证条款", hits[0]["section"])
 
 
 class _EmbeddingHandler(BaseHTTPRequestHandler):
