@@ -53,6 +53,7 @@
 - 不在本仓库内复刻或迁移源系统的业务表、单据实体与审批人体系。
 - 不把 AI 层做成公网服务；本方案默认内网部署，无认证、无限流的演示服务不得外曝。
 - 不做发票图片识别（当前只接受文本，OCR 属后续演进项）。
+- 不做模型自主工具调用（Tool Calling / Function Calling）与多智能体编排：当前阶段能力由代码硬编码调度，两项均列为 P2 待办，见 11.1。
 
 ### 1.4 关键约束
 
@@ -509,6 +510,8 @@ python -m unittest discover -s tests -v                        # 全量测试
 | CORS | 默认 `*` | 正式部署用 `--cors-origin` 收紧 |
 | 回写 | 无重试、无幂等键 | 生产加消息队列 / 幂等表 |
 | 规则参数 | 90 天时效、税率集合、制度限额均为演示值 | 上线前按真实制度校准 |
+| 工具调用 | 请求体仅 `model` / `temperature` / `messages`，全仓无 `tools` / `tool_calls` | 能力由代码硬编码调度，模型不参与选路、选工具、不产出调用参数；见 11.1 |
+| 多智能体 | 仅 1 个 `AuditAgent`，`audit()` 为 4 步固定流水线 | 无角色分工、无消息总线、无共享黑板；`webapp` / `workflow` / `cli` / `build_page_data` 各自实例化属不同进程，彼此不通信；见 11.1 |
 | 结论定位 | 辅助建议，非财务决定 | 保留人工复核与最终审批权 |
 
 ---
@@ -524,6 +527,54 @@ python -m unittest discover -s tests -v                        # 全量测试
 | P2 能力增强 | 真实 OCR / 视觉大模型适配器，支持上传票据图片 | 待办 |
 | P2 能力增强 | 真 embedding + 向量数据库、混合检索、文档增量更新与版本管理 | 待办 |
 | P2 能力增强 | 多租户制度库、流程可视化编辑器、结论申诉与反馈回流 | 待办 |
+| P2 能力增强 | **模型自主工具调用（Tool Calling）**，详见 11.1 | 待办（仅规划，代码未改） |
+| P2 能力增强 | **多智能体编排（Coordinator + 专职 Agent）**，详见 11.1 | 待办（仅规划，代码未改） |
+
+### 11.1 待办计划：工具调用与多智能体
+
+> 2026-12-05 评估结论。**本次仅记录计划，代码一行未改**，现有 65 项测试与 `ai_mode=llm` 链路不受影响。
+
+**现状核对（逐项查证，非推断）**
+
+- 全仓 `.py` 中 `tools` / `tool_calls` / `function_call` / `tool_choice` 均为 0 命中；`extractor.py` 的 `/chat/completions` 请求体只有 `model`、`temperature`、`messages`。
+- `WorkflowEngine.handlers` 是代码内写死的 8 项「节点类型 → 处理函数」分派表，**不是工具注册表**；节点顺序由 `data/workflows/*.json` 的 `entry` / `next` 决定，`condition` 节点读 `RunState.context` 中的确定性字段，模型不参与选路与选工具。
+- 全项目只有 1 个 `AuditAgent` 类，`audit()` 为「抽取 → 规则 → 制度检索 → 判定」4 步固定流水线；`webapp` / `workflow` / `cli` / `build_page_data` 中的多个实例属不同进程，无通信、无分工、无共享状态。
+- 暂不引入的理由：审核结论需可复现可审计；对接真实 Activiti 时流程是 BPMN 预定义且已审批的，不应由模型临场改路径；自主决策会把「业务回写」等写操作暴露给模型。当前取舍是 **AI 生产信息，代码做判定**。
+
+**P2-0 · 前置摸底（必须先做，防止伪实现）**
+
+- 探测 `.env` 中 `INVOICE_LLM_*` 指向的 OpenAI 兼容代理是否原生支持 `tools` / `tool_choice` / `tool_calls` 响应（本机代理曾出现 `/embeddings` 被面板关闭的情况，需单独验证）。
+- 产出 `tool_mode` 结论：`native` / `emulated` / `unsupported`，写入文档；不支持时只能做「提示词模拟 + 严格 JSON 解析」兼容层，**必须在报告里标 `emulated`，不得宣称原生支持**。
+- 验收：探测脚本不含密钥、结果可复现；文档明确记录所测端点能力边界。
+
+**P2-1 · Tool Calling 最小闭环**
+
+- 新增 `invoice_audit/tools.py`：`ToolRegistry`，注册 5 个工具并各带 JSON Schema 与权限标签——`extract_fields`（只读）、`run_rules`（只读）、`search_policy`（只读，复用 RAG）、`check_duplicate`（只读）、`writeback_business`（**写，需人工确认**）。
+- 新增 `invoice_audit/chat_client.py`：请求体带 `tools` / `tool_choice=auto`；解析 `tool_calls` → 白名单与参数类型/范围校验 → 执行 → `role=tool` 结果回灌 → 循环上限 N 轮。
+- `agent.py` 新增 `ToolCallingAgent`，**保留 `AuditAgent` 作为确定性对照**；`models.py` / `report.py` 增加 `tool_trace` 字段（工具名、参数、结果摘要、耗时、是否降级）。
+- 验收：报告可见每一步工具调用；未知工具被拒且留痕；写工具未经确认不执行；循环超限安全退出并降级；新增单测覆盖以上 4 类，原有 65 项保持全过。
+- 风险：所有入参必须校验，工具执行结果不得把密钥、内网地址、真实业务数据带入日志或报告；`temperature` 保持 0 以利复现。
+
+**P2-2 · 多智能体最小闭环**
+
+- 新增 `invoice_audit/agents/`：`Coordinator` + `ExtractorAgent` / `PolicyAgent` / `ReviewerAgent`；共享 `Blackboard`（复用 `RunState.context`），结构化 `AgentMessage(from, to, type, payload, citations)` 全量写入 trace。
+- `workflow.py` 新增 `agent` 节点类型，JSON 流程可引用具体角色；Coordinator **只能在允许的节点集合内派发**，不做不受限的自主规划。
+- 前端「AI 能力中心」增加「Agent 协作」视图：角色、消息流、每步产物与制度引用。
+- 验收：同一票据在固定流水线与多智能体两条路径下 `verdict` 必须一致；`ReviewerAgent` 只能提出复核建议、不能改结论；trace 可完整重放一次运行。
+- 风险：避免 Agent 间无限往返（消息数上限、超时）；角色数量先控制在 4 个以内，防止为「多」而「多」。
+
+**P2-3 · 配套治理与定位同步**
+
+- 补循环上限 / 超时 / token 预算、幂等重放、幻觉检测（每条引用必须能回溯到 `chunk_id`）、评测集（工具选择准确率、结论一致性、人工改判率）。
+- 验收：评测集可一键执行并落到 `reports/`；同步更新 README、本文第 1.3 / 4.5 / 10 章与 `backend-contract.md`。
+- 风险：项目定位会从「可控审核服务」变为「Agent 系统」，对外描述必须同步，避免被误认为模型自主决定报销结论。
+
+**贯穿全程的硬约束（不可让渡）**
+
+1. `verdict` 只由 `rules.py` 的 8 条规则按 `block` / `warn` 计算，任何模型输出或 Agent 建议都不参与判定。
+2. 降级必须留痕（`regex-fallback` / `local-hash` / `extractive-fallback` / `tool_mode=emulated`），禁止静默降级。
+3. 一切写操作（业务回写、状态变更）保留人工确认与幂等键。
+4. 公开仓库继续不含密钥、公司内网地址、真实类名、邮箱与真实业务数据。
 
 ---
 
@@ -570,3 +621,4 @@ examples/ reports/    编程示例 / 生成的报告（不入库）
 | 版本 | 日期 | 说明 |
 | --- | --- | --- |
 | v1.0 | 2026-12-05 | 首版，对应 RAG + 可配置工作流 + 业务系统对接层完成后的架构状态 |
+| v1.0.1 | 2026-12-05 | 非目标与局限清单补充工具调用 / 多智能体现状；第 11 章新增 11.1 待办计划（仅规划，代码未改） |
