@@ -43,6 +43,9 @@ python -m invoice_audit.cli --input data/samples/duplicate.json --format json
 
 # 一键演示（依次跑 6 个样本并打印结论）
 python -m invoice_audit.cli --demo
+
+# 启动本地 Web 演示页，浏览器打开 http://127.0.0.1:8000
+python -m invoice_audit.cli --serve
 ```
 
 运行测试：
@@ -79,6 +82,20 @@ python -m unittest discover -s tests -v
 - P-001 餐饮报销额度（限额 ¥300.00）：单人单餐业务招待费不得超过 300 元…
 - P-005 票据合规通用要求：重复票据不予受理…
 ```
+
+## Web 演示页
+
+`web/index.html` 是一个**自包含的单文件页面**，不需要启动服务，双击即可打开。它内置了 6 个样本的真实审核结果，可切换样本查看结论卡片、逐条检查明细和命中的制度条款，适合直接当项目展示页或截图放进 README。离线模式下会标明「离线预览」。
+
+想审核**自己粘贴的票据文本**，启动本地服务：
+
+```bash
+python -m invoice_audit.cli --serve --port 8000
+```
+
+浏览器打开 `http://127.0.0.1:8000`，页面右上角会变成「实时 API」。此时可以编辑左侧票据文本并点「开始审核」，由后端真实调用 `AuditAgent`；「重置查重库」用于清空本次会话累计的指纹，方便反复演示查重。
+
+提供的接口：`GET /api/health`、`GET /api/samples`、`POST /api/audit`、`POST /api/reset`。服务用标准库 `http.server` 实现，只绑定 `127.0.0.1`，没有认证，**不要暴露到公网**。改动样本或制度后运行 `python web/build_page_data.py` 即可刷新页面内置的离线数据。
 
 ## 内置规则
 
@@ -121,17 +138,21 @@ invoice_audit/
   policy.py      报销制度知识库与轻量检索
   agent.py       流水线编排与结论判定
   report.py      Markdown / JSON 渲染
-  cli.py         命令行入口
+  cli.py         命令行入口（含 --serve）
+  webapp.py      标准库 HTTP 演示服务
 policies/        合成制度条文（Markdown，按节解析）
-data/samples/    合成票据样本
+data/            合成票据样本与历史票据指纹库
+web/             自包含交互演示页 + 离线数据生成脚本
 tests/           规则与链路测试
 examples/        可编程调用示例
+reports/         CLI 生成的报告（默认不入库）
 ```
 
 ## 路线图
 
 - [x] 零依赖可运行的核心链路
 - [x] 可解释报告与制度条款引用
+- [x] Web 演示界面（单文件离线预览 + 零依赖本地服务）
 - [ ] 真实 OCR / 视觉大模型适配器
 - [ ] 向量数据库检索（替换关键词检索）
 - [ ] 评测集与准确率基准

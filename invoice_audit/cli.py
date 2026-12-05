@@ -34,6 +34,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--history", default="", help="自定义历史票据指纹文件")
     parser.add_argument("--max-age-days", type=int, default=DEFAULT_MAX_AGE_DAYS, help="报销时效（天）")
     parser.add_argument("--demo", action="store_true", help="依次跑全部样本并打印一行结论")
+    parser.add_argument("--serve", action="store_true", help="启动本地 Web 演示页")
+    parser.add_argument("--host", default="127.0.0.1", help="Web 服务监听地址（默认仅本机）")
+    parser.add_argument("--port", type=int, default=8000, help="Web 服务端口")
     return parser
 
 
@@ -45,6 +48,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             pass
 
     args = build_parser().parse_args(argv)
+    if args.serve:
+        from .webapp import serve
+        return serve(args.host, args.port)
+
     input_path = ROOT / "data" / "samples" if args.demo else Path(args.input)
     files = _collect(input_path)
     if not files:

@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>invoice-audit-agent · AI 票据审核演示</title>
+<style>
+:root{--bg:#f6f7f9;--surface:#fff;--border:#e4e7ec;--text:#1f2328;--muted:#6b7280;--blue:#185fa5;--blue-soft:#e6f1fb;--green:#0f6e56;--green-soft:#e1f5ee;--amber:#854f0b;--amber-soft:#faeeda;--red:#a32d2d;--red-soft:#fcebeb;--teal:#0f6e56;--teal-soft:#e1f5ee}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.6}
+.wrap{max-width:1180px;margin:0 auto;padding:32px 24px 48px}
+.top{margin-bottom:26px}
+.brand{display:flex;align-items:center;gap:10px;font-family:ui-monospace,Consolas,monospace;font-size:13px;color:var(--muted)}
+.mark{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:var(--blue-soft);color:var(--blue);font-weight:600;font-size:12px}
+.ver{border:1px solid var(--border);border-radius:5px;padding:1px 7px;font-size:11px}
+h1{font-size:28px;font-weight:600;margin:14px 0 8px;letter-spacing:-.3px}
+.lead{margin:0;max-width:780px;color:var(--muted);font-size:14px}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.badge{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:12px;color:var(--muted)}
+.badge b{color:var(--text);font-weight:600}
+.pipeline{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+.step{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.step:not(:last-child):after{content:"";position:absolute;right:-9px;top:50%;width:7px;height:7px;border-top:1.5px solid var(--blue);border-right:1.5px solid var(--blue);transform:translateY(-50%) rotate(45deg)}
+.step i{display:block;font-style:normal;font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--blue)}
+.step b{display:block;font-size:13px;font-weight:600;margin:2px 0}
+.step small{color:var(--muted);font-size:12px}
+.grid{display:grid;grid-template-columns:370px minmax(0,1fr);gap:16px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+h2{font-size:15px;font-weight:600;margin:0}
+h3{font-size:13px;font-weight:600;margin:24px 0 10px;display:flex;align-items:center;gap:8px}
+h3 span{font-weight:400;color:var(--muted);font-size:12px}
+.mode{font-size:11px;padding:3px 9px;border-radius:5px;background:var(--blue-soft);color:var(--blue)}
+.mode.offline{background:var(--amber-soft);color:var(--amber)}
+label{display:block;font-size:12px;color:var(--muted);margin:0 0 6px}
+select,textarea{width:100%;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:13px;padding:9px 11px;outline:none}
+select:focus,textarea:focus{border-color:var(--blue)}
+textarea{min-height:290px;resize:vertical;font-family:ui-monospace,Consolas,"Microsoft YaHei",monospace;font-size:12px;line-height:1.75}
+.note{font-size:12px;color:var(--muted);margin:8px 0 18px;min-height:18px}
+.actions{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+button{border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:13px;padding:9px 16px;cursor:pointer;font-family:inherit}
+button:hover{border-color:var(--blue);color:var(--blue)}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+button.primary:hover{background:#12508c;color:#fff}
+button:disabled{opacity:.55;cursor:default}
+.hint{font-size:11px;color:var(--muted)}
+.alert{margin-top:12px;border-radius:8px;padding:10px 12px;font-size:12px;background:var(--amber-soft);color:var(--amber)}
+.verdict{border-radius:10px;padding:18px 20px;border:1px solid var(--border)}
+.v-pass{background:var(--green-soft);border-color:#9fe1cb}
+.v-review{background:var(--amber-soft);border-color:#fac775}
+.v-reject{background:var(--red-soft);border-color:#f7c1c1}
+.v-top{display:flex;align-items:center;gap:12px}
+.v-badge{font-family:ui-monospace,Consolas,monospace;font-size:12px;font-weight:600;letter-spacing:1px;padding:3px 10px;border-radius:5px;background:var(--surface)}
+.v-title{font-size:19px;font-weight:600}
+.v-pass .v-title,.v-pass .v-badge{color:var(--green)}
+.v-review .v-title,.v-review .v-badge{color:var(--amber)}
+.v-reject .v-title,.v-reject .v-badge{color:var(--red)}
+.v-summary{margin:10px 0 14px;font-size:13px}
+.v-meta{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:12px;color:var(--muted);border-top:1px solid rgba(0,0,0,.08);padding-top:12px}
+.v-meta b{color:var(--text);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-weight:600;color:var(--muted);background:#fafbfc}
+td:first-child{white-space:nowrap}
+tr.failed td{background:#fffaf9}
+.tag{display:inline-block;border-radius:4px;padding:1px 7px;font-size:11px;background:var(--green-soft);color:var(--green)}
+.tag.warn{background:var(--amber-soft);color:var(--amber)}
+.tag.block{background:var(--red-soft);color:var(--red)}
+.policy{border:1px solid var(--border);border-left:3px solid var(--teal);border-radius:8px;padding:10px 13px;margin-bottom:9px;background:#fcfefe}
+.policy-head{display:flex;justify-content:space-between;gap:12px;font-size:12px}
+.policy-head b{color:var(--teal);font-weight:600}
+.policy-head span{color:var(--muted);white-space:nowrap}
+.policy p{margin:5px 0 0;font-size:12px;color:var(--muted)}
+.empty{font-size:12px;color:var(--muted)}
+footer{margin-top:26px;font-size:12px;color:var(--muted);border-top:1px solid var(--border);padding-top:16px}
+code{font-family:ui-monospace,Consolas,monospace;background:#eef0f3;border-radius:4px;padding:1px 5px;font-size:11px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.pipeline{grid-template-columns:repeat(2,1fr)}.step:not(:last-child):after{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span class="mark">IA</span><span>invoice-audit-agent</span><span class="ver">v0.1.0</span></div>
+    <h1>把票据交给规则，把判断留给人</h1>
+    <p class="lead">LLM 只负责把票据文本变成结构化字段；金额、税率、时效、查重与制度额度全部由确定性规则判定，每条结论都能追溯到命中的制度条款。</p>
+    <div class="badges">
+      <span class="badge"><b>8</b> 条审核规则</span>
+      <span class="badge"><b>6</b> 个合成样本</span>
+      <span class="badge"><b>0</b> 第三方依赖</span>
+      <span class="badge">MIT License</span>
+      <span class="badge">数据全部虚构</span>
+    </div>
+  </header>
+
+  <section class="pipeline">
+    <div class="step"><i>01 / INPUT</i><b>票据输入</b><small>图片、PDF 或文本</small></div>
+    <div class="step"><i>02 / EXTRACT</i><b>字段抽取</b><small>正则或视觉模型</small></div>
+    <div class="step"><i>03 / VERIFY</i><b>规则校验</b><small>查重 + 制度检索</small></div>
+    <div class="step"><i>04 / REPORT</i><b>审核报告</b><small>可解释的结论</small></div>
+  </section>
+
+  <main class="grid">
+    <section class="panel">
+      <div class="panel-head"><h2>票据输入</h2><span id="mode" class="mode">检测中</span></div>
+      <label for="sample">内置样本</label>
+      <select id="sample"></select>
+      <p id="sample-note" class="note"></p>
+      <label for="raw">票据文本（可直接编辑）</label>
+      <textarea id="raw" spellcheck="false" placeholder="粘贴票据文本…"></textarea>
+      <div class="actions">
+        <button id="run" class="primary">开始审核</button>
+        <button id="reset" hidden>重置查重库</button>
+        <span class="hint" id="hint">离线预览展示预生成结果</span>
+      </div>
+      <div id="alert" class="alert" hidden></div>
+    </section>
+
+    <section class="panel">
+      <div id="verdict" class="verdict"></div>
+      <h3>检查明细 <span id="check-count"></span></h3>
+      <table>
+        <thead><tr><th>检查项</th><th>结果</th><th>说明</th></tr></thead>
+        <tbody id="checks"></tbody>
+      </table>
+      <h3>命中制度条款 <span>来自报销制度知识库</span></h3>
+      <div id="policies"></div>
+    </section>
+  </main>
+
+  <footer>
+    所有票据、公司名称、税号与制度条文均为虚构合成数据，不构成财务或税务意见。
+    启动实时模式：<code>python -m invoice_audit.cli --serve</code>，即可审核任意粘贴的票据文本。
+  </footer>
+</div>
+
+<script>
+/* BEGIN DEMO DATA */
+window.DEMO_DATA = {"generated_at": "2026-12-05T01:52:20+00:00", "samples": [{"name": "amount_mismatch.json", "label": "amount mismatch", "note": "金额 100 + 税额 13 应为 113，票面合计却为 120，期望 REJECT", "raw_text": "发票代码: 011002100111\n发票号码: 02400210011100000003\n开票日期: 2026-11-18\n购买方名称: 云岫示例科技有限公司\n购买方税号: 91310000MA1FL0XY2B\n销售方名称: 青梧示例文具商贸有限公司\n销售方税号: 91310000MA1K8PQR7T\n费用类别: office\n金额: 100.00\n税额: 13.00\n价税合计: 120.00"}, {"name": "duplicate.json", "label": "duplicate", "note": "发票号码已存在于历史票据库，且超过餐饮限额，期望 REJECT", "raw_text": "发票代码: 011002100111\n发票号码: 02400210011100000002\n开票日期: 2026-11-22\n购买方名称: 云岫示例科技有限公司\n购买方税号: 91310000MA1FL0XY2B\n销售方名称: 南浦示例餐饮服务有限公司\n销售方税号: 91310000MA1K8PQR7T\n费用类别: meal\n金额: 754.72\n税额: 45.28\n价税合计: 800.00"}, {"name": "missing_field.json", "label": "missing field", "note": "缺少发票号码，期望 REJECT", "raw_text": "发票代码: 011002100111\n开票日期: 2026-11-25\n购买方名称: 云岫示例科技有限公司\n购买方税号: 91310000MA1FL0XY2B\n销售方名称: 北渡示例客运服务有限公司\n销售方税号: 91310000MA1K8PQR7T\n费用类别: travel\n金额: 188.68\n税额: 11.32\n价税合计: 200.00"}, {"name": "normal.json", "label": "normal", "note": "字段完整、金额勾稽一致、税率正常、未超额度，期望 PASS", "raw_text": "发票代码: 011002100111\n发票号码: 02400210011100000001\n开票日期: 2026-11-20\n购买方名称: 云岫示例科技有限公司\n购买方税号: 91310000MA1FL0XY2B\n销售方名称: 南浦示例餐饮服务有限公司\n销售方税号: 91310000MA1K8PQR7T\n费用类别: meal\n金额: 283.02\n税额: 16.98\n价税合计: 300.00"}, {"name": "over_limit.json", "label": "over limit", "note": "住宿 1200 元超过 800 元限额，期望 REJECT", "raw_text": "发票代码: 011002100111\n发票号码: 02400210011100000006\n开票日期: 2026-11-28\n购买方名称: 云岫示例科技有限公司\n购买方税号: 91310000MA1FL0XY2B\n销售方名称: 西汀示例酒店管理有限公司\n销售方税号: 91310000MA1K8PQR7T\n费用类别: lodging\n金额: 1132.08\n税额: 67.92\n价税合计: 1200.00"}, {"name": "stale_date.json", "label": "stale date", "note": "开票日期超过 90 天报销时效，期望 REVIEW", "raw_text": "发票代码: 011002100111\n发票号码: 02400210011100000005\n开票日期: 2026-01-10\n购买方名称: 云岫示例科技有限公司\n购买方税号: 91310000MA1FL0XY2B\n销售方名称: 西汀示例酒店管理有限公司\n销售方税号: 91310000MA1K8PQR7T\n费用类别: lodging\n金额: 471.70\n税额: 28.30\n价税合计: 500.00"}], "reports": {"amount_mismatch.json": {"created_at": "2026-12-05T01:52:20+00:00", "verdict": "reject", "summary": "共 8 项检查，1 项拦截、0 项告警，结论：拒绝报销。", "invoice": {"code": "011002100111", "number": "02400210011100000003", "issue_date": "2026-11-18", "seller": "青梧示例文具商贸有限公司", "seller_tax_id": "91310000MA1K8PQR7T", "buyer": "云岫示例科技有限公司", "buyer_tax_id": "91310000MA1FL0XY2B", "category": "office", "amount": 100.0, "tax": 13.0, "total": 120.0, "source": "amount_mismatch.json", "extractor": "regex", "fingerprint": "306aacce763c0adf"}, "checks": [{"rule": "required_fields", "title": "必填字段", "passed": true, "severity": "info", "message": "关键字段齐全", "evidence": {}}, {"rule": "amount_consistency", "title": "金额一致性", "passed": false, "severity": "block", "message": "100.00 + 13.00 = 113.00，与价税合计 120.00 不符", "evidence": {"amount": 100.0, "tax": 13.0, "expected": 113.0, "total": 120.0, "delta": 7.0}}, {"rule": "tax_rate", "title": "税率合理性", "passed": true, "severity": "info", "message": "推算税率 13.00%，落在常见税率内", "evidence": {"rate": 0.13}}, {"rule": "issue_date", "title": "开票时效", "passed": true, "severity": "info", "message": "开票日期 2026-11-18，未超过 90 天", "evidence": {"age_days": 17}}, {"rule": "tax_id", "title": "纳税人识别号", "passed": true, "severity": "info", "message": "购销方税号格式正确", "evidence": {}}, {"rule": "duplicate", "title": "重复报销", "passed": true, "severity": "info", "message": "指纹 306aacce763c0adf 未命中历史库", "evidence": {"fingerprint": "306aacce763c0adf"}}, {"rule": "category_limit", "title": "制度额度", "passed": true, "severity": "info", "message": "120.00 元未超过 office 类限额 2000.00 元", "evidence": {"limit": 2000.0}}, {"rule": "policy", "title": "制度条款", "passed": true, "severity": "info", "message": "命中条款 P-004 办公用品额度", "evidence": {"clause_id": "P-004"}}], "policy_refs": [{"clause_id": "P-004", "title": "办公用品额度", "limit": 2000.0, "body": "办公用品单笔不超过 2000 元，需附明细清单与验收记录。", "score": 4}, {"clause_id": "P-005", "title": "票据合规通用要求", "limit": null, "body": "报销票据须字段完整、金额勾稽一致；重复票据不予受理；开票超过 90 天须补充情况说明。", "score": 2}]}, "duplicate.json": {"created_at": "2026-12-05T01:52:20+00:00", "verdict": "reject", "summary": "共 8 项检查，2 项拦截、0 项告警，结论：拒绝报销。", "invoice": {"code": "011002100111", "number": "02400210011100000002", "issue_date": "2026-11-22", "seller": "南浦示例餐饮服务有限公司", "seller_tax_id": "91310000MA1K8PQR7T", "buyer": "云岫示例科技有限公司", "buyer_tax_id": "91310000MA1FL0XY2B", "category": "meal", "amount": 754.72, "tax": 45.28, "total": 800.0, "source": "duplicate.json", "extractor": "regex", "fingerprint": "19bb190dc2bb0f0f"}, "checks": [{"rule": "required_fields", "title": "必填字段", "passed": true, "severity": "info", "message": "关键字段齐全", "evidence": {}}, {"rule": "amount_consistency", "title": "金额一致性", "passed": true, "severity": "info", "message": "754.72 + 45.28 = 800.00", "evidence": {}}, {"rule": "tax_rate", "title": "税率合理性", "passed": true, "severity": "info", "message": "推算税率 6.00%，落在常见税率内", "evidence": {"rate": 0.06}}, {"rule": "issue_date", "title": "开票时效", "passed": true, "severity": "info", "message": "开票日期 2026-11-22，未超过 90 天", "evidence": {"age_days": 13}}, {"rule": "tax_id", "title": "纳税人识别号", "passed": true, "severity": "info", "message": "购销方税号格式正确", "evidence": {}}, {"rule": "duplicate", "title": "重复报销", "passed": false, "severity": "block", "message": "指纹 19bb190dc2bb0f0f 已存在于历史票据库，疑似重复报销", "evidence": {"fingerprint": "19bb190dc2bb0f0f"}}, {"rule": "category_limit", "title": "制度额度", "passed": false, "severity": "block", "message": "meal 类 800.00 元超过限额 300.00 元", "evidence": {"category": "meal", "total": 800.0, "limit": 300.0}}, {"rule": "policy", "title": "制度条款", "passed": true, "severity": "info", "message": "命中条款 P-001 餐饮报销额度", "evidence": {"clause_id": "P-001"}}], "policy_refs": [{"clause_id": "P-001", "title": "餐饮报销额度", "limit": 300.0, "body": "单人单餐业务招待费不得超过 300 元；超出部分须事前审批并附书面说明。", "score": 5}, {"clause_id": "P-005", "title": "票据合规通用要求", "limit": null, "body": "报销票据须字段完整、金额勾稽一致；重复票据不予受理；开票超过 90 天须补充情况说明。", "score": 2}]}, "missing_field.json": {"created_at": "2026-12-05T01:52:20+00:00", "verdict": "reject", "summary": "共 8 项检查，1 项拦截、0 项告警，结论：拒绝报销。", "invoice": {"code": "011002100111", "number": "", "issue_date": "2026-11-25", "seller": "北渡示例客运服务有限公司", "seller_tax_id": "91310000MA1K8PQR7T", "buyer": "云岫示例科技有限公司", "buyer_tax_id": "91310000MA1FL0XY2B", "category": "travel", "amount": 188.68, "tax": 11.32, "total": 200.0, "source": "missing_field.json", "extractor": "regex", "fingerprint": "5af3928da8a93cc1"}, "checks": [{"rule": "required_fields", "title": "必填字段", "passed": false, "severity": "block", "message": "缺少关键字段：发票号码", "evidence": {"missing": ["发票号码"]}}, {"rule": "amount_consistency", "title": "金额一致性", "passed": true, "severity": "info", "message": "188.68 + 11.32 = 200.00", "evidence": {}}, {"rule": "tax_rate", "title": "税率合理性", "passed": true, "severity": "info", "message": "推算税率 6.00%，落在常见税率内", "evidence": {"rate": 0.06}}, {"rule": "issue_date", "title": "开票时效", "passed": true, "severity": "info", "message": "开票日期 2026-11-25，未超过 90 天", "evidence": {"age_days": 10}}, {"rule": "tax_id", "title": "纳税人识别号", "passed": true, "severity": "info", "message": "购销方税号格式正确", "evidence": {}}, {"rule": "duplicate", "title": "重复报销", "passed": true, "severity": "info", "message": "指纹 5af3928da8a93cc1 未命中历史库", "evidence": {"fingerprint": "5af3928da8a93cc1"}}, {"rule": "category_limit", "title": "制度额度", "passed": true, "severity": "info", "message": "200.00 元未超过 travel 类限额 500.00 元", "evidence": {"limit": 500.0}}, {"rule": "policy", "title": "制度条款", "passed": true, "severity": "info", "message": "命中条款 P-003 交通报销额度", "evidence": {"clause_id": "P-003"}}], "policy_refs": [{"clause_id": "P-003", "title": "交通报销额度", "limit": 500.0, "body": "市内交通单笔不超过 500 元，长途交通须与出差申请单一致。", "score": 4}, {"clause_id": "P-005", "title": "票据合规通用要求", "limit": null, "body": "报销票据须字段完整、金额勾稽一致；重复票据不予受理；开票超过 90 天须补充情况说明。", "score": 2}]}, "normal.json": {"created_at": "2026-12-05T01:52:20+00:00", "verdict": "pass", "summary": "共 8 项检查，0 项拦截、0 项告警，结论：通过。", "invoice": {"code": "011002100111", "number": "02400210011100000001", "issue_date": "2026-11-20", "seller": "南浦示例餐饮服务有限公司", "seller_tax_id": "91310000MA1K8PQR7T", "buyer": "云岫示例科技有限公司", "buyer_tax_id": "91310000MA1FL0XY2B", "category": "meal", "amount": 283.02, "tax": 16.98, "total": 300.0, "source": "normal.json", "extractor": "regex", "fingerprint": "93438c118dfc0b54"}, "checks": [{"rule": "required_fields", "title": "必填字段", "passed": true, "severity": "info", "message": "关键字段齐全", "evidence": {}}, {"rule": "amount_consistency", "title": "金额一致性", "passed": true, "severity": "info", "message": "283.02 + 16.98 = 300.00", "evidence": {}}, {"rule": "tax_rate", "title": "税率合理性", "passed": true, "severity": "info", "message": "推算税率 6.00%，落在常见税率内", "evidence": {"rate": 0.06}}, {"rule": "issue_date", "title": "开票时效", "passed": true, "severity": "info", "message": "开票日期 2026-11-20，未超过 90 天", "evidence": {"age_days": 15}}, {"rule": "tax_id", "title": "纳税人识别号", "passed": true, "severity": "info", "message": "购销方税号格式正确", "evidence": {}}, {"rule": "duplicate", "title": "重复报销", "passed": true, "severity": "info", "message": "指纹 93438c118dfc0b54 未命中历史库", "evidence": {"fingerprint": "93438c118dfc0b54"}}, {"rule": "category_limit", "title": "制度额度", "passed": true, "severity": "info", "message": "300.00 元未超过 meal 类限额 300.00 元", "evidence": {"limit": 300.0}}, {"rule": "policy", "title": "制度条款", "passed": true, "severity": "info", "message": "命中条款 P-001 餐饮报销额度", "evidence": {"clause_id": "P-001"}}], "policy_refs": [{"clause_id": "P-001", "title": "餐饮报销额度", "limit": 300.0, "body": "单人单餐业务招待费不得超过 300 元；超出部分须事前审批并附书面说明。", "score": 5}, {"clause_id": "P-005", "title": "票据合规通用要求", "limit": null, "body": "报销票据须字段完整、金额勾稽一致；重复票据不予受理；开票超过 90 天须补充情况说明。", "score": 2}]}, "over_limit.json": {"created_at": "2026-12-05T01:52:20+00:00", "verdict": "reject", "summary": "共 8 项检查，1 项拦截、0 项告警，结论：拒绝报销。", "invoice": {"code": "011002100111", "number": "02400210011100000006", "issue_date": "2026-11-28", "seller": "西汀示例酒店管理有限公司", "seller_tax_id": "91310000MA1K8PQR7T", "buyer": "云岫示例科技有限公司", "buyer_tax_id": "91310000MA1FL0XY2B", "category": "lodging", "amount": 1132.08, "tax": 67.92, "total": 1200.0, "source": "over_limit.json", "extractor": "regex", "fingerprint": "f0b9504d17f6b483"}, "checks": [{"rule": "required_fields", "title": "必填字段", "passed": true, "severity": "info", "message": "关键字段齐全", "evidence": {}}, {"rule": "amount_consistency", "title": "金额一致性", "passed": true, "severity": "info", "message": "1132.08 + 67.92 = 1200.00", "evidence": {}}, {"rule": "tax_rate", "title": "税率合理性", "passed": true, "severity": "info", "message": "推算税率 6.00%，落在常见税率内", "evidence": {"rate": 0.06}}, {"rule": "issue_date", "title": "开票时效", "passed": true, "severity": "info", "message": "开票日期 2026-11-28，未超过 90 天", "evidence": {"age_days": 7}}, {"rule": "tax_id", "title": "纳税人识别号", "passed": true, "severity": "info", "message": "购销方税号格式正确", "evidence": {}}, {"rule": "duplicate", "title": "重复报销", "passed": true, "severity": "info", "message": "指纹 f0b9504d17f6b483 未命中历史库", "evidence": {"fingerprint": "f0b9504d17f6b483"}}, {"rule": "category_limit", "title": "制度额度", "passed": false, "severity": "block", "message": "lodging 类 1200.00 元超过限额 800.00 元", "evidence": {"category": "lodging", "total": 1200.0, "limit": 800.0}}, {"rule": "policy", "title": "制度条款", "passed": true, "severity": "info", "message": "命中条款 P-002 住宿报销额度", "evidence": {"clause_id": "P-002"}}], "policy_refs": [{"clause_id": "P-002", "title": "住宿报销额度", "limit": 800.0, "body": "出差住宿每夜不超过 800 元；节假日上浮或超标准需单独审批。", "score": 5}, {"clause_id": "P-005", "title": "票据合规通用要求", "limit": null, "body": "报销票据须字段完整、金额勾稽一致；重复票据不予受理；开票超过 90 天须补充情况说明。", "score": 2}]}, "stale_date.json": {"created_at": "2026-12-05T01:52:20+00:00", "verdict": "review", "summary": "共 8 项检查，0 项拦截、1 项告警，结论：转人工复核。", "invoice": {"code": "011002100111", "number": "02400210011100000005", "issue_date": "2026-01-10", "seller": "西汀示例酒店管理有限公司", "seller_tax_id": "91310000MA1K8PQR7T", "buyer": "云岫示例科技有限公司", "buyer_tax_id": "91310000MA1FL0XY2B", "category": "lodging", "amount": 471.7, "tax": 28.3, "total": 500.0, "source": "stale_date.json", "extractor": "regex", "fingerprint": "f5883b0dc5842c1c"}, "checks": [{"rule": "required_fields", "title": "必填字段", "passed": true, "severity": "info", "message": "关键字段齐全", "evidence": {}}, {"rule": "amount_consistency", "title": "金额一致性", "passed": true, "severity": "info", "message": "471.70 + 28.30 = 500.00", "evidence": {}}, {"rule": "tax_rate", "title": "税率合理性", "passed": true, "severity": "info", "message": "推算税率 6.00%，落在常见税率内", "evidence": {"rate": 0.06}}, {"rule": "issue_date", "title": "开票时效", "passed": false, "severity": "warn", "message": "开票已 329 天，超过 90 天报销时效", "evidence": {"age_days": 329, "max_age_days": 90}}, {"rule": "tax_id", "title": "纳税人识别号", "passed": true, "severity": "info", "message": "购销方税号格式正确", "evidence": {}}, {"rule": "duplicate", "title": "重复报销", "passed": true, "severity": "info", "message": "指纹 f5883b0dc5842c1c 未命中历史库", "evidence": {"fingerprint": "f5883b0dc5842c1c"}}, {"rule": "category_limit", "title": "制度额度", "passed": true, "severity": "info", "message": "500.00 元未超过 lodging 类限额 800.00 元", "evidence": {"limit": 800.0}}, {"rule": "policy", "title": "制度条款", "passed": true, "severity": "info", "message": "命中条款 P-002 住宿报销额度", "evidence": {"clause_id": "P-002"}}], "policy_refs": [{"clause_id": "P-002", "title": "住宿报销额度", "limit": 800.0, "body": "出差住宿每夜不超过 800 元；节假日上浮或超标准需单独审批。", "score": 5}, {"clause_id": "P-005", "title": "票据合规通用要求", "limit": null, "body": "报销票据须字段完整、金额勾稽一致；重复票据不予受理；开票超过 90 天须补充情况说明。", "score": 2}]}}};
+/* END DEMO DATA */
+</script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  };
+  var LIVE = false;
+  var DATA = window.DEMO_DATA || {samples: [], reports: {}};
+  var LABELS = {pass: '通过', review: '转人工复核', reject: '拒绝报销'};
+
+  function tagOf(item) {
+    if (item.passed) return '<span class="tag">通过</span>';
+    var cls = item.severity === 'block' ? 'block' : 'warn';
+    var text = item.severity === 'block' ? '拦截' : '告警';
+    return '<span class="tag ' + cls + '">' + text + '</span>';
+  }
+
+  function render(report) {
+    if (!report || !report.invoice) return;
+    var v = report.verdict;
+    $('verdict').className = 'verdict v-' + v;
+    $('verdict').innerHTML =
+      '<div class="v-top"><span class="v-badge">' + esc(v.toUpperCase()) + '</span>' +
+      '<span class="v-title">' + esc(LABELS[v] || v) + '</span></div>' +
+      '<p class="v-summary">' + esc(report.summary) + '</p>' +
+      '<div class="v-meta">' +
+        '<span>发票号码 <b>' + esc(report.invoice.number || '缺失') + '</b></span>' +
+        '<span>费用类别 <b>' + esc(report.invoice.category || '未分类') + '</b></span>' +
+        '<span>价税合计 <b>¥' + Number(report.invoice.total || 0).toFixed(2) + '</b></span>' +
+        '<span>抽取方式 <b>' + esc(report.invoice.extractor) + '</b></span>' +
+      '</div>';
+
+    $('check-count').textContent = '共 ' + report.checks.length + ' 项';
+    $('checks').innerHTML = report.checks.map(function (item) {
+      return '<tr class="' + (item.passed ? '' : 'failed') + '">' +
+        '<td>' + esc(item.title) + '</td><td>' + tagOf(item) + '</td>' +
+        '<td>' + esc(item.message) + '</td></tr>';
+    }).join('');
+
+    var refs = report.policy_refs || [];
+    $('policies').innerHTML = refs.length ? refs.map(function (ref) {
+      var limit = ref.limit == null ? '' : ' · 限额 ¥' + Number(ref.limit).toFixed(2);
+      return '<div class="policy"><div class="policy-head"><b>' +
+        esc(ref.clause_id + ' ' + ref.title) + '</b><span>相关度 ' +
+        esc(ref.score) + limit + '</span></div><p>' + esc(ref.body) + '</p></div>';
+    }).join('') : '<p class="empty">未匹配到制度条款。</p>';
+  }
+
+  function alert(text) {
+    $('alert').textContent = text;
+    $('alert').hidden = !text;
+  }
+
+  function fillSelect(keep) {
+    var current = keep || $('sample').value;
+    $('sample').innerHTML = DATA.samples.map(function (item) {
+      return '<option value="' + esc(item.name) + '">' + esc(item.label) + '</option>';
+    }).join('');
+    var wanted = DATA.samples.some(function (item) { return item.name === current; })
+      ? current
+      : (DATA.samples.some(function (item) { return item.name === 'duplicate.json'; })
+          ? 'duplicate.json' : (DATA.samples[0] || {}).name);
+    if (wanted) $('sample').value = wanted;
+  }
+
+  function loadSample(autoRender) {
+    var name = $('sample').value;
+    var item = DATA.samples.filter(function (s) { return s.name === name; })[0];
+    if (!item) return;
+    $('raw').value = item.raw_text;
+    $('sample-note').textContent = item.note || '';
+    alert('');
+    if (autoRender && !LIVE) render(DATA.reports[name]);
+  }
+
+  function setMode(live) {
+    LIVE = live;
+    $('mode').textContent = live ? '实时 API' : '离线预览';
+    $('mode').className = 'mode' + (live ? '' : ' offline');
+    $('hint').textContent = live ? '可编辑文本并提交真实审核' : '离线预览展示预生成结果';
+    $('reset').hidden = !live;
+  }
+
+  async function detectMode() {
+    try {
+      var res = await fetch('/api/health', {cache: 'no-store'});
+      var info = await res.json();
+      if (res.ok && info.mode === 'live') {
+        var samplesRes = await fetch('/api/samples', {cache: 'no-store'});
+        var payload = await samplesRes.json();
+        if (payload.samples && payload.samples.length) {
+          var keep = $('sample').value;
+          DATA.samples = payload.samples;
+          fillSelect(keep);
+        }
+        setMode(true);
+        loadSample(false);
+        return;
+      }
+    } catch (e) { /* 静态预览走离线模式 */ }
+    setMode(false);
+  }
+
+  async function run() {
+    var raw = $('raw').value.trim();
+    if (!raw) { alert('请先填写票据文本。'); return; }
+    var name = $('sample').value;
+    var item = DATA.samples.filter(function (s) { return s.name === name; })[0];
+    var edited = item && raw !== String(item.raw_text).trim();
+
+    if (!LIVE) {
+      if (edited) {
+        alert('离线预览仅展示内置样本的预生成结果。运行 python -m invoice_audit.cli --serve 后，即可审核任意票据文本。');
+        return;
+      }
+      render(DATA.reports[name]);
+      alert('');
+      return;
+    }
+
+    $('run').disabled = true;
+    $('run').textContent = '审核中…';
+    try {
+      var res = await fetch('/api/audit', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({raw_text: raw, source: name})
+      });
+      var data = await res.json();
+      if (!res.ok) throw new Error(data.error || '请求失败');
+      render(data);
+      alert('');
+    } catch (e) {
+      alert('审核失败：' + e.message);
+    } finally {
+      $('run').disabled = false;
+      $('run').textContent = '开始审核';
+    }
+  }
+
+  $('sample').addEventListener('change', function () { loadSample(true); });
+  $('run').addEventListener('click', run);
+  $('reset').addEventListener('click', async function () {
+    try { await fetch('/api/reset', {method: 'POST'}); alert('查重库已重置，可重新演示。'); }
+    catch (e) { alert('重置失败：' + e.message); }
+  });
+
+  fillSelect();
+  loadSample(true);
+  detectMode();
+})();
+</script>
+</body>
+</html>
