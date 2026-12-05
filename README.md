@@ -4,6 +4,8 @@
 
 它被设计成一层可插拔的 AI 能力：既能通过 REST 契约接入真实业务系统（原系统只需在审批流里加一个服务节点），也能用合成数据的模拟系统独立跑通、单独发 GitHub。
 
+> 完整架构、设计取舍、集成步骤、合规边界与演进路线见 [技术方案文档](docs/technical-design.md)。
+
 > 本仓库所有票据、公司名称、税号、制度与合同条文均为**虚构合成数据**；不包含任何真实业务系统的代码、表结构、地址或账号。
 
 ## 为什么这样设计
@@ -106,6 +108,7 @@ python -m invoice_audit.cli --serve --port 8000
 
 | 文件 | 内容 |
 | --- | --- |
+| [docs/technical-design.md](docs/technical-design.md) | 技术方案：架构全景、分层设计、集成时序、部署、合规、风险与演进路线 |
 | [docs/backend-contract.md](docs/backend-contract.md) | REST 契约 v1 + AI 扩展接口、字段别名表、curl 自测、SpringBoot Controller 示例 |
 | [docs/activiti-integration.md](docs/activiti-integration.md) | BPMN 片段、JavaDelegate 示例、结论网关、人工复核与降级策略 |
 | [adapters/README.md](adapters/README.md) | 模拟业务系统运行方式、替换真实系统需实现的两个接口 |
@@ -166,7 +169,7 @@ data/docs/       RAG 语料（制度 / 合同 / 档案 / 差旅，全部虚构�
 data/workflows/  JSON 流程定义
 web/             自包含交互页 + 离线数据生成脚本
 adapters/        模拟业务系统（可替换成真实系统）
-docs/            后端契约、Activiti 接入说明
+docs/            技术方案、后端契约、Activiti 接入说明
 tests/           规则、RAG、工作流与接口测试
 examples/        可编程调用示例
 reports/         CLI 生成的报告（默认不入库）
