@@ -1,10 +1,43 @@
-"""检索增强层（RAG）：文档切片 → 向量化 → 相似度检索 → 原文溯源。
+"""检索增强层（RAG）：制度文档 → 切片 → 向量 → 检索 → 带引用的答案。
 
-默认用零依赖的本地哈希向量（词面匹配，离线可跑）；配置独立的
-INVOICE_EMBEDDING_BASE_URL / INVOICE_EMBEDDING_API_KEY（或沿用对话模型配置）
-并启用 AI 模式后改用 OpenAI 兼容的 /embeddings 做语义检索，失败自动回退。
+【一条完整的数据流】
+    data/docs/*.md（4 篇合成制度范文，可用 INVOICE_DOC_DIR 指向外部真实文档）
+        │ split_document()：按 Markdown 标题分节，长段落再按 260 字滑窗切
+        ▼
+    Chunk（chunk_id / doc_id / 标题 / 小节 / 原文），仓库自带语料当前切成 21 片
+        │ embedder.embed(小节标题重复两次 + 正文) → 向量，索引只放内存
+        ▼
+    VectorStore.search()：查询词同样向量化，余弦相似度排序取 Top-3
+        │
+        ├─→ workflow.py 的 rag 节点：把命中片段作为审核说明的依据
+        └─→ RAGEngine.answer()：拼进提示词 → 模型生成答案 + 返回原文片段
 
-所有语料都是合成的制度 / 合同 / 档案范文，与任何真实业务系统无关。
+【两种 embedder，第二条是真语义向量】
+    LocalEmbedder   词频哈希，256 维；中文取单字 + 相邻二元组，
+                    只做词面匹配，零依赖、离线可跑，标 local-hash。
+    RemoteEmbedder  OpenAI 兼容 /embeddings，标准库 urllib 直连，
+                    标 openai-embeddings；对话模型和向量模型往往是两个服务，
+                    所以单独支持 INVOICE_EMBEDDING_* 一组配置。
+    远程失败时 RAGEngine 会整体换回 LocalEmbedder 并标 local-fallback，
+    且 build_from_dir() 发现索引为空会打印告警，不让知识库静默变空。
+
+【答案的三级模式（answer() 返回的 mode 字段）】
+    llm                  检索片段 + 提示词 → 模型生成，句末要求标条款编号
+    extractive           未启用模型时，直接把 Top-3 原文摘出来列成清单
+    extractive-fallback  模型生成失败时回退到抽取式，并带上失败原因
+    no-hit               检索不到任何片段，明确建议转人工，不编造答案
+    无论哪种模式，sources 都返回 chunk_id / section / text / score，
+    页面可逐条核对原文 —— 这就是「引用溯源」。
+
+【环境变量】
+    INVOICE_DOC_DIR            外部语料目录（真实制度不必进公开仓库）
+    INVOICE_EMBEDDING_BASE_URL / _API_KEY / _MODEL   独立向量服务
+    INVOICE_LLM_*              对话模型，用于 chat_completion() 生成答案
+    未单独配置向量服务时，可沿用对话模型的端点与密钥。
+
+【局限】
+    没有 rerank、混合检索、向量库持久化；每次启动全量重建索引，
+    重启会重新调用 embedding 接口。所有语料均为合成范文。
 """
 from __future__ import annotations
 
@@ -52,7 +85,12 @@ class EmbeddingUnavailable(Exception):
 
 
 def tokenize(text: str) -> List[str]:
-    """轻量分词：英文数字按词，中文取单字与相邻二元组。"""
+    """轻量分词：英文数字按词，中文取单字与相邻二元组。
+
+    没有引入 jieba 等分词库（项目坚持零第三方依赖）。中文同时保留
+    单字和二元组，既能匹配「餐」「费」也能匹配「餐费」「差旅」，
+    让本地哈希向量在没有语义模型时也具备基本的词面召回能力。
+    """
     lowered = (text or "").lower()
     tokens = list(re.findall(r"[a-z0-9_]+", lowered))
     for segment in re.findall(r"[\u4e00-\u9fff]+", lowered):
@@ -62,6 +100,12 @@ def tokenize(text: str) -> List[str]:
 
 
 def cosine(left: List[float], right: List[float]) -> float:
+    """余弦相似度：点积除以两个向量模长，结果约在 -1~1 之间。
+
+    两种 embedder 的向量维度不同（本地 256 维 / 远程常见 1024 维），
+    但每次检索用的都是同一个 embedder，维度一致；这里取 min(len)
+    只是为了异常情况下不越界。分母为 0 时按 1.0 处理，避免除零。
+    """
     size = min(len(left), len(right))
     if not size:
         return 0.0
@@ -164,7 +208,11 @@ def split_document(doc_id: str, title: str, text: str, max_chars: int = 260) -> 
     外部知识库静默变空。
     """
     chunks: List[Chunk] = []
+    # 用「零宽前瞻」在一到三级标题前切段，标题本身保留在片段里。
     sections = re.split(r"(?=^#{1,3}\s)", text.strip(), flags=re.M)
+    # 兼容两种真实语料：有 ## / ### 小节时，文档级 # 标题只是说明、跳过；
+    # 只有 # 标题 + 正文时，必须把一级标题当条款，否则整篇会被跳过，
+    # 外部知识库会静默变成 0 个切片（这个坑曾专门修过并加了告警）。
     has_subsections = any(re.match(r"^#{2,3}\s", line) for line in text.splitlines())
     index = 0
     for raw_section in sections:
@@ -223,6 +271,13 @@ class VectorStore:
         return len(self.chunks)
 
     def search(self, query: str, top_k: int = 3) -> List[Dict[str, Any]]:
+        """把问题向量化，与全部切片算余弦相似度，返回得分最高的 top_k 条。
+
+        得分相同的按 chunk_id 排序，保证结果稳定；score<=0 的直接丢弃。
+        返回项里带着 chunk_id / doc_id / title / section / text，
+        所以答案能逐条回溯到原文 —— 这是「引用溯源」的基础。
+        索引只在内存里，没有持久化、没有 rerank、没有混合检索。
+        """
         query_vector = self.embedder.embed(query)
         scored = [(cosine(query_vector, chunk.vector), chunk) for chunk in self.chunks]
         scored.sort(key=lambda item: (-item[0], item[1].chunk_id))
@@ -270,6 +325,10 @@ class RAGEngine:
 
     def __init__(self, doc_dir: Optional[Path] = None, use_llm: bool = False) -> None:
         self.doc_dir = Path(doc_dir) if doc_dir else default_doc_dir()
+        # 只在「启用 AI 模式 + 具备向量服务条件」时才用远程语义向量。
+        # 建索引期间任何一次 embed 失败，就整体换回 LocalEmbedder
+        # 重新建一遍，并把 fallback 置 True（mode 显示 local-fallback），
+        # 保证知识库不会因为模型服务抖动而变成空索引。
         self.embedder: Any = (
             RemoteEmbedder() if (use_llm and remote_embedding_enabled()) else LocalEmbedder()
         )
@@ -296,6 +355,16 @@ class RAGEngine:
         return self.store.search(query, top_k)
 
     def answer(self, question: str, use_llm: bool = False) -> Dict[str, Any]:
+        """RAG 问答：先检索 Top-3，再决定「生成」还是「摘原文」。
+
+        返回体固定含 answer / sources / mode / embedder：
+          no-hit               检索不到片段，明确建议转人工，不编造
+          llm                  把片段拼进提示词，让模型只依据资料作答
+          extractive           没启用模型，直接列出命中原文
+          extractive-fallback  模型生成失败，回退抽取式并带失败原因
+        无论哪种模式都返回 sources 原文片段（带 chunk_id 与 score），
+        页面可以把答案与依据逐条对照，避免「模型说了算」。
+        """
         hits = self.retrieve(question, 3)
         if not hits:
             return {

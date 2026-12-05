@@ -236,12 +236,29 @@ data/samples/    合成票据样本与历史票据指纹库
 data/docs/       RAG 语料（制度 / 合同 / 档案 / 差旅，全部虚构）
 data/workflows/  JSON 流程定义
 web/             自包含交互页 + 离线数据生成脚本
+web/vue/         Vue 3 控制台（由 Java 网关托管静态资源）
+java/            Spring Boot 业务网关（pom.xml + 8 个 Java 类）
 adapters/        模拟业务系统（可替换成真实系统）
 docs/            技术方案、后端契约、Activiti 接入说明
 tests/           规则、RAG、工作流与接口测试
 examples/        可编程调用示例
 reports/         CLI 生成的报告（默认不入库）
 ```
+
+## 代码怎么读（Python AI 服务）
+
+`invoice_audit/` 里每个 `.py` 开头都有一段**模块导读**，写清它在链路中的位置、输入 / 输出、关键概念和降级路径；复杂算法（向量与切片、查重指纹、工作流状态机、结论映射）旁边另有逐段注释。`invoice_audit/__init__.py` 也内置了建议阅读顺序：
+
+1. `models.py` —— 数据形状：`Invoice` / `CheckResult` / `AuditReport`
+2. `policy.py` —— 制度条款解析与限额查询（给规则「算数」）
+3. `extractor.py` —— 正则 / LLM 两条抽取路径与回退
+4. `rules.py` —— 8 条规则，以及 severity → verdict 的映射依据
+5. `agent.py` —— 把上面四步串成一次审核
+6. `rag.py` —— 切片、向量、检索、带引用的问答
+7. `workflow.py` —— JSON 节点、暂停 / 恢复、业务回写
+8. `report.py` → `webapp.py` → `cli.py` —— 输出、接口、启动入口
+
+一条主线记住就够了：**模型只生产信息，结论由 `rules.py` 的确定性规则算出**；所有降级都会写进报告的 `extractor` / `mode` / `explain_mode` 字段，不会静默发生。这些注释只解释代码、不改变行为，可用 `python -m unittest discover -s tests` 验证。
 
 ## 路线图
 

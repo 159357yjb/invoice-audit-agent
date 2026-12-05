@@ -1,4 +1,26 @@
-"""命令行入口：python -m invoice_audit.cli --input data/samples/normal.json"""
+"""命令行入口：既能批量跑报告，也能启动 Web 服务。
+
+【常用命令】
+    python -m invoice_audit.cli --demo                 批量跑 6 个样本，各打印一行结论
+    python -m invoice_audit.cli --input data/samples/normal.json --format md
+    python -m invoice_audit.cli --demo --out reports   生成 reports/*.md（已被 git 忽略）
+    python -m invoice_audit.cli --serve --port 8000    启动 REST 服务（AI 侧 8000）
+    python -m invoice_audit.cli --serve --llm          启动并用模型抽取（也可用 .env）
+
+【两件容易被忽略的小事】
+    1) load_dotenv()：仓库只提供 .env.example，真实的 .env 由使用者自己建、
+       已被 .gitignore 忽略。这里用标准库逐行读 KEY=VALUE 注入环境变量，
+       且「shell 里已有的变量优先」，避免文件覆盖手动设置的值。
+    2) --host 只默认绑 127.0.0.1。服务没有认证、没有限流，
+       一旦绑到非回环地址就会打印警告；不要把它直接暴露到公网。
+
+【参数怎么影响判定】
+    --llm        → 换 LLMExtractor（模型抽取）
+    --policy     → 换自定义制度 Markdown
+    --history    → 换自定义查重指纹文件
+    --max-age-days → 改开票时效阈值（默认 90 天）
+    这些参数最终都传给 AuditAgent，Web 模式则由 .env 与页面上的模式开关控制。
+"""
 from __future__ import annotations
 
 import argparse
@@ -42,6 +64,10 @@ def load_dotenv(path: Optional[Path] = None) -> int:
 
 
 def _collect(path: Path) -> List[Path]:
+    """--input 既可以是单个 JSON 文件，也可以是装着样本 JSON 的目录。
+
+    目录按文件名排序，保证 --demo 的输出顺序稳定。
+    """
     if path.is_dir():
         return sorted(path.glob("*.json"))
     return [path]
@@ -71,6 +97,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    """解析参数：--serve 走 Web 服务，否则逐个票据文件跑审核并输出报告。
+
+    先把 stdout 尽量切成 UTF-8，避免 Windows 终端打印中文报告时乱码；
+    单个样本文件读不出来只跳过它，不影响批量任务继续跑。
+    --demo 只打印一行摘要，不生成报告文件；--out 才写磁盘。
+    """
     if hasattr(sys.stdout, "reconfigure"):
         try:
             sys.stdout.reconfigure(encoding="utf-8")
@@ -80,6 +112,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     load_dotenv()
     args = build_parser().parse_args(argv)
     if args.serve:
+        # 延迟导入：跑离线报告时完全不需要加载 Web 服务相关模块。
+        # 默认只绑回环地址；绑到别的地址会打印告警，因为服务没有认证。
         from .webapp import serve
         if args.host not in ("127.0.0.1", "localhost", "::1"):
             print("警告：监听非回环地址会暴露无认证接口，请确认处于可信网络内。")

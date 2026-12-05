@@ -1,9 +1,39 @@
-"""零第三方依赖的本地 Web 服务，实现 REST 契约 v1 及其 AI 能力扩展。
+"""REST 契约 v1 的参考实现：Python 标准库 http.server，零第三方依赖。
 
-页面（包括用 file:// 直接打开的静态页）可以填写任意 Base URL 连接本服务，
-因此这里默认开启 CORS 并处理 OPTIONS 预检。接口定义见 docs/backend-contract.md。
+【它对外提供什么】
+    ENDPOINTS 字典是完整清单，共 11 个端点（mode 同时支持 GET 与 POST）：
+      GET  /api/health          运行态：ai_mode、向量引擎、切片数、端点表
+      GET  /api/samples         6 个合成票据样本
+      GET  /api/invoices        模拟业务系统的待审单据列表
+      GET  /api/workflows       流程定义清单
+      GET  /api/workflow/runs/{id}  查询流程实例状态
+      GET  /api/mode            当前是 llm 还是 rules 模式
+      POST /api/audit           单票审核 → 裸 AuditReport JSON
+      POST /api/rag/ask         制度问答 → 答案 + sources 引用
+      POST /api/workflow/run    启动流程 → trace / verdict / 可能 paused
+      POST /api/workflow/resume 人工复核后恢复流程
+      POST /api/reset           清空内存状态（管理接口）
+      POST /api/mode            切换 AI / 规则模式（管理接口）
+    另外 GET / 直接返回 web/index.html 单文件离线页面。
 
-这不是生产级服务：默认只绑定回环地址，不提供认证，不要暴露到公网。
+【状态都挂在哪】
+    DemoServer 是 ThreadingHTTPServer 的子类，启动时 rebuild() 创建
+    AuditAgent、RAGEngine、每份流程定义的 WorkflowEngine，全放在进程内存。
+    所以：查重指纹、流程实例、暂停状态、回写回执、向量索引
+    **重启即丢**；POST /api/reset 与 POST /api/mode 也会重建并清空它们。
+    样本、制度、流程定义、history.json 都从磁盘只读加载，不受影响。
+
+【CORS 为什么默认全开】
+    web/index.html 常被双击用 file:// 打开，此时 Origin 是 null；
+    页面还能填任意 Base URL 连别处起的服务。因此默认允许任意来源，
+    并单独实现 do_OPTIONS() 处理预检。正式部署应用 --cors-origin 收紧。
+
+【安全边界（很重要）】
+    本服务没有认证、没有 TLS、没有限流，只默认绑 127.0.0.1，
+    还带有 /api/reset 和 POST /api/mode 这类管理接口。
+    所以三端架构里**浏览器不直接访问 8000**：Vue 只调同源 Java 网关 8080，
+    由 Java 转发到这里，并刻意不暴露那两个管理接口（实测返回 404）。
+    接口字段与别名约定见 docs/backend-contract.md。
 """
 from __future__ import annotations
 
@@ -96,7 +126,15 @@ class DemoServer(ThreadingHTTPServer):
         super().__init__(address, handler)
 
     def rebuild(self, use_llm: bool) -> None:
-        """切换 AI / 规则模式时重建抽取器、向量索引与流程引擎。"""
+        """重建全部有状态组件：抽取器、规则引擎、向量索引、流程引擎。
+
+        启动时调一次；POST /api/reset 和 POST /api/mode 也会调它。
+        副作用要留意：重建会丢掉查重指纹、所有流程实例与暂停状态、
+        回写回执，并重新跑一遍 embedding 建索引。
+        这正是「数据只在内存里」的体现，生产环境需要外置状态。
+        参数 use_llm 决定用 LLMExtractor 还是 RegexExtractor，
+        并同步决定 RAGEngine 是否尝试远程 embedding。
+        """
         self.use_llm = bool(use_llm)
         self.agent = AuditAgent(use_llm=self.use_llm)
         self.rag = RAGEngine(use_llm=self.use_llm)
@@ -167,6 +205,12 @@ class DemoHandler(BaseHTTPRequestHandler):
             return None
 
     def _mode_info(self) -> Dict[str, Any]:
+        """汇总当前运行态，供 /api/health 与 /api/mode 复用。
+
+        ai_mode = llm / rules，rag_embedder 显示实际用的是哪种向量，
+        rag_chunks 显示索引片段数，business_sink 显示回写目标。
+        这几个字段是判断「是否真的在跑模型」的依据，不要只看配置。
+        """
         return {
             "use_llm": self.server.use_llm,  # type: ignore[attr-defined]
             "ai_mode": "llm" if self.server.use_llm else "rules",  # type: ignore[attr-defined]
@@ -183,6 +227,12 @@ class DemoHandler(BaseHTTPRequestHandler):
         self._send(204, b"", "text/plain; charset=utf-8")
 
     def do_GET(self) -> None:  # noqa: N802
+        """只读接口路由：页面、运行态、样本、单据、流程清单与实例状态。
+
+        全部返回裸 JSON（没有 code/msg 信封）—— 统一返回体是 Java 网关
+        那一层的职责。/api/health 会把当前 ai_mode、向量引擎、切片数和
+        端点清单一起返回，页面用它判断「是不是真的在跑模型」。
+        """
         path = urlparse(self.path).path
         if path in ("/", "/index.html"):
             self._file(WEB_DIR / "index.html", "text/html; charset=utf-8")
@@ -221,6 +271,14 @@ class DemoHandler(BaseHTTPRequestHandler):
             self._json({"error": "not found"}, 404)
 
     def do_POST(self) -> None:  # noqa: N802
+        """写接口路由：审核、问答、流程运行/恢复，以及两个管理接口。
+
+        前两个分支 /api/reset 与 /api/mode 属于管理操作；Java 网关
+        刻意不转发它们，所以浏览器访问不到。其余分支都先校验 JSON body，
+        再把请求交给 server 上挂着的 agent / rag / workflows 处理。
+        最后的 /api/audit 支持只传 invoice_id：后端按 ID 补齐票据原文，
+        方便真实业务系统不必把全文再传一遍。
+        """
         path = urlparse(self.path).path
         if path == "/api/reset":
             self.server.rebuild(self.server.use_llm)  # type: ignore[attr-defined]
@@ -315,6 +373,8 @@ class DemoHandler(BaseHTTPRequestHandler):
             self._json({"error": "raw_text or invoice_id is required"}, 400)
             return
         payload.setdefault("source", payload.get("name") or "网页输入")
+        # 单票审核走固定流水线（抽取→规则→制度→结论），不启动流程实例。
+        # 返回的是裸 AuditReport JSON；Java 网关会再包一层 ApiResult 信封。
         report = self.server.agent.audit(payload)  # type: ignore[attr-defined]
         self._json(report.to_dict())
 
@@ -325,6 +385,12 @@ class DemoHandler(BaseHTTPRequestHandler):
 
 
 def serve(host: str = "127.0.0.1", port: int = 8000, cors_origins: str = "*") -> int:
+    """启动 REST 服务并阻塞到 Ctrl+C，返回进程退出码。
+
+    host 默认回环地址；cors_origins 默认 * 是为了方便 file:// 页面直连。
+    DemoServer 构造时就会 rebuild() 建索引、加载流程定义，所以启动时
+    若配了远程 embedding，会在这里实际发起向量化请求。
+    """
     httpd = DemoServer((host, port), DemoHandler, cors_origins=cors_origins)
     print("演示服务已启动：http://%s:%d" % (host, port))
     print("页面里填写 Base URL：http://127.0.0.1:%d" % port)

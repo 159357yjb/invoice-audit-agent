@@ -1,4 +1,21 @@
-"""把审核结果渲染成 Markdown 或 JSON。"""
+"""报告渲染层：把 AuditReport 变成人能读的 Markdown 或机器能读的 JSON。
+
+【谁在用它】
+    cli.py 的 --format md / json、--out 输出目录、--demo 一行摘要，
+    以及 web/build_page_data.py 生成离线页面用的预生成报告。
+    这一层纯输出，不参与任何判定，改文案不会影响审核结论。
+
+【三种输出】
+    to_json()       report.to_dict() 的格式化 JSON，字段与 REST 接口一致。
+    to_markdown()   结论头部 + 票据摘要 + 检查明细表格 + 命中制度条款；
+                    _cell() 会转义竖线和换行，避免 Markdown 表格被撑破。
+    short_summary() 一行式摘要，--demo 批量跑样本时用。
+
+【可读性细节】
+    _result_label() 把「未通过 + severity」翻译成 告警 / 拦截 / 提示；
+    _VERDICT_LABEL 把 pass / review / reject 翻译成中文结论。
+    报告末尾固定声明「由确定性规则生成，仅供演示」，避免被当成财务决定。
+"""
 from __future__ import annotations
 
 import json
@@ -31,6 +48,12 @@ def _result_label(item: CheckResult) -> str:
 
 
 def to_markdown(report: AuditReport) -> str:
+    """生成人读的报告：结论头部、票据摘要、检查明细表、命中条款。
+
+    表格里的标题和说明都过 _cell() 转义，防止文本中的 | 或换行
+    把 Markdown 表格撑破。金额按 ¥%.2f 输出；
+    末尾固定声明「由确定性规则生成，仅供演示」。
+    """
     invoice = report.invoice
     lines = [
         "# 票据审核报告 · %s" % report.verdict.value.upper(),
@@ -81,6 +104,10 @@ def to_markdown(report: AuditReport) -> str:
 
 
 def short_summary(report: AuditReport) -> str:
+    """一行式摘要：来源、结论、统计，以及拦截项名称。
+
+    --demo 批量跑样本时用，方便一眼看出哪个样本被拦、为什么被拦。
+    """
     blocked = [
         item.title for item in report.checks
         if not item.passed and item.severity == Severity.BLOCK

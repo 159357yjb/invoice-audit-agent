@@ -1,9 +1,48 @@
-"""可配置工作流编排：把固定流水线换成可执行、可暂停、可追溯的流程定义。
+"""可配置工作流编排：把固定流水线铺开成可执行、可暂停、可追溯的节点链。
 
-流程用 JSON 描述，节点类型可插拔。真实系统里这一层对应 Activiti 的一个
-ServiceTask；条件分支的 pass / review / reject 可直接映射到 BPMN 网关。
+【和 agent.py 的区别】
+    agent.py 是一次性跑完的 4 步流水线（抽取→规则→制度→结论）。
+    本文件把同样的能力拆成 8 种节点，由 data/workflows/*.json 决定
+    「先做什么、后做什么、什么情况下暂停、最后回写到哪」，
+    并在每个节点记录耗时、摘要和 detail，形成前端能画的 trace。
+    两者复用同一个 AuditAgent / RAGEngine，因此对同一张票结论一致。
 
-判定权仍在确定性规则里，LLM 只用于字段抽取和说明生成。
+【流程定义长什么样】
+    JSON 里有 id / name / version / entry（入口节点）/ nodes（节点字典）。
+    每个节点有 type 和 label，多数还有 next（下一个节点）；
+    condition 节点额外带 branches，把 verdict 映射到不同分支。
+    仓库自带两份：expense-review（含人工复核，会暂停）、
+    quick-review（无暂停，适合业务系统同步调用）。
+
+【8 种节点类型 = self.handlers 分派表】
+    extract       调抽取器，payload → Invoice
+    rules         跑 8 条规则，结果存进 context
+    decide        按 block / warn 算 verdict，并组装 AuditReport
+    rag           用「费用类别 + 未通过项 + 制度标题」检索知识库
+    explain       生成 ≤120 字审核说明（llm / template / llm-fallback）
+    condition     按 verdict 选分支（对应 BPMN 排他网关）
+    human_review  暂停流程，等 approve / reject（对应人工任务）
+    callback      把结论回写业务系统，并结束流程
+    注意：这是**代码写死的节点分派表**，不是模型自主选择工具；
+    模型不知道有哪些节点，也不决定下一步，路径完全由 JSON 定义。
+
+【暂停与恢复怎么做】
+    _execute() 顺序执行；节点返回 pause=True 时把 status 置 paused，
+    记下 current_node 和 resume_token 并直接 return。
+    resume() 校验状态和 decision，把人工意见追加进 trace、改写 verdict
+    与报告摘要，再从该节点的 next 继续跑。
+    runs 只是个内存字典：流程实例、暂停状态、回执重启全丢。
+
+【回写的两种实现】
+    InMemoryBusinessSink  默认，回执存在内存 records 列表，供演示/测试。
+    HTTPBusinessSink      配了 INVOICE_BUSINESS_CALLBACK_URL 时把结论
+                          POST 给业务系统，失败只记 failed，不阻断流程。
+    接真实系统时建议关掉 Python 侧回写，由 Java 统一落库，避免双写。
+
+【判定权与降级】
+    verdict 仍由 rules 结果算出，LLM 只用于抽取和写说明；
+    explain_mode 会明确记录 llm / template / llm-fallback，
+    模型失败时回退到模板说明，不假装成功。
 """
 from __future__ import annotations
 
@@ -117,6 +156,18 @@ class Trace:
 
 @dataclass
 class RunState:
+    """一次流程实例的运行态，也是各节点之间共享的「黑板」。
+
+    context 保存节点间传递的中间产物：payload / invoice / invoice_dict /
+    checks / verdict / policy_refs / rag_hits / explanation / report / receipt。
+    trace 是逐节点执行日志（节点、耗时、摘要、detail）；
+    status 取 running / paused / completed；current_node + resume_token
+    记录「暂停在哪、用什么恢复」。to_dict() 决定前端能看到的字段。
+
+    注意：整个对象只存在 WorkflowEngine.runs 这个内存字典里，
+    服务重启后流程实例、暂停状态和回执都会丢失，生产要外置存储。
+    """
+
     run_id: str
     workflow_id: str
     context: Dict[str, Any] = field(default_factory=dict)
@@ -176,7 +227,12 @@ class WorkflowEngine:
         self.agent = agent or AuditAgent(use_llm=use_llm)
         self.rag = rag or RAGEngine(use_llm=use_llm)
         self.sink = sink or build_business_sink()
+        # 流程实例只放内存：重启后 runs 清空，暂停中的人工复核也会丢失。
         self.runs: Dict[str, RunState] = {}
+        # 节点类型 → Python 函数的分派表。注意这是**代码写死的映射**，
+        # 不是「工具注册表」：模型不知道有哪些节点，也不会选择调用哪个，
+        # 走哪条路由完全由 JSON 里的 next / branches 决定。
+        # 想加节点类型，在这里注册一个 _h_xxx 处理函数即可。
         self.handlers: Dict[str, Callable[[RunState, Dict[str, Any], str], Dict[str, Any]]] = {
             "extract": self._h_extract,
             "rules": self._h_rules,
@@ -199,6 +255,14 @@ class WorkflowEngine:
         return state
 
     def resume(self, run_id: str, decision: str, note: str = "") -> RunState:
+        """人工复核后恢复暂停的流程。
+
+        要求实例存在且 status == paused，decision 只能是 approve / reject。
+        先把审批意见追加进 trace，再改写 verdict 与报告摘要
+        （reject → reject，approve → pass），清空暂停标记，
+        最后从人工节点的 next 继续 _execute()。
+        注意：人工审批可以改结论，但这是**人**的决定，不是模型自主改判。
+        """
         state = self.runs.get(run_id)
         if not state or state.status != "paused":
             raise WorkflowError("流程不存在或不在等待复核状态")
@@ -233,6 +297,16 @@ class WorkflowEngine:
         return self.runs.get(run_id)
 
     def _execute(self, state: RunState, node_id: str) -> None:
+        """按 next 指针顺序执行节点，直到结束、暂停或没有下一个节点。
+
+        每步：查节点定义 → 从 handlers 分派表找处理函数 → 计时执行 →
+        往 trace 追加一条记录。处理函数用返回字典控制流程：
+            pause=True → 状态置 paused、记下 current_node，等 resume()
+            stop=True  → 状态置 completed，通常是回写节点
+            next       → 覆盖 JSON 里写的默认 next（条件分支就是这么实现的）
+            summary / detail → 写进 trace，前端据此画流程轨迹
+        20 步上限是防呆：JSON 写错形成环时直接报错，不会死循环。
+        """
         nodes = self.definition["nodes"]
         steps = 0
         while node_id:
@@ -335,6 +409,10 @@ class WorkflowEngine:
         if hits:
             parts.append("检索依据：" + "、".join(hit["section"] for hit in hits))
         explanation = "；".join(parts)
+        # 三级说明生成：默认模板拼接；启用模型则把「结论 + 未通过项 +
+        # 检索片段」组成 JSON 交给模型写 ≤120 字；失败退回模板并标
+        # llm-fallback。explain_mode 会写进 context，trace 里可查，
+        # 绝不把「降级成功」伪装成「模型生成成功」。
         mode = "template"
         if self.use_llm and os.getenv("INVOICE_LLM_API_KEY"):
             material = json.dumps({
@@ -352,6 +430,12 @@ class WorkflowEngine:
         return {"summary": "审核说明已生成（%s）" % mode, "detail": {"mode": mode}}
 
     def _h_condition(self, state: RunState, node: Dict[str, Any], note: str) -> Dict[str, Any]:
+        """条件分支：按 verdict 从 branches 里挑下一个节点。
+
+        对应真实系统里 BPMN 的排他网关（pass 放行 / review 转人工 /
+        reject 退回）。分支依据是规则算出的确定性字段，
+        不是模型临场判断；找不到匹配分支时用 default 或节点自带 next。
+        """
         verdict = state.context["verdict"]
         branches = node.get("branches", {})
         target = branches.get(verdict) or branches.get("default") or node.get("next") or ""

@@ -1,7 +1,37 @@
-"""确定性规则引擎。
+"""确定性规则引擎：整个项目唯一有「判定权」的地方。
 
-LLM 负责把票据变成结构化数据，判定则全部交给这里的可测试规则。
-每条规则返回一个 CheckResult，附带可供复核的 evidence。
+【为什么结论不交给模型】
+    财务审核要求可复现、可审计、能写单元测试。模型只负责把票据读成
+    Invoice，这里的 8 个纯函数根据字段算出 CheckResult，
+    agent.py / workflow.py 再按 severity 映射成最终结论。
+    模型输出（哪怕是幻觉字段）最多影响输入，不会直接说 pass 或 reject。
+
+【8 条规则（按 RULES 元组顺序执行）】
+    1. required_fields    必填字段齐全？缺一个即 BLOCK
+    2. amount_consistency 金额 + 税额 ≈ 价税合计？容差 0.02 元，超出 BLOCK
+    3. tax_rate           推算税率是否落在常见税率集合？偏离 WARN
+    4. issue_date         日期可解析、不晚于今天、不超过 90 天？超期 WARN
+    5. tax_id             购销方税号是否为 18 位合法字符集？可疑 WARN
+    6. duplicate          指纹是否已存在于历史库？命中 BLOCK
+    7. category_limit     是否超过制度里该类别的限额？超出 BLOCK
+    8. policy_match       能否匹配到制度条款？匹配不到 WARN
+
+【severity → verdict 的映射（agent.py 与 workflow.py 各实现一次，保持一致）】
+    存在未通过的 BLOCK → reject（拒绝报销）
+    没有 BLOCK、但有 WARN → review（转人工复核）
+    全部通过           → pass
+    INFO 表示「通过」，不影响结论。
+
+【查重指纹为什么只在内存里】
+    RuleEngine.seen 是启动时从 data/history.json 初始化的集合，
+    check_duplicate 通过后会把本次指纹 add 进去。因此同一进程内
+    反复审核同一张票会从 pass 变成 reject；POST /api/reset 会重建
+    引擎把它清空。这是演示实现，生产必须换成数据库 + 唯一索引。
+
+【怎么加新规则】
+    写一个 check_xxx(invoice, ctx) -> CheckResult 函数，
+    _ok() / _problem() 两个小工具负责统一构造结果（后者附带 evidence），
+    再把函数名加进 RULES 元组即可；顺序决定报告里的展示顺序。
 """
 from __future__ import annotations
 
@@ -13,6 +43,8 @@ from .policy import PolicyStore
 
 COMMON_TAX_RATES = (0.0, 0.01, 0.03, 0.05, 0.06, 0.09, 0.13)
 USCC_CHARSET = set("0123456789ABCDEFGHJKLMNPQRTUWXY")
+# 浮点金额勾稽容差 2 分钱。跨语言接入（Java BigDecimal）时，
+# 建议统一按「分」为整数传输，或在业务侧再复算一次勾稽。
 AMOUNT_TOLERANCE = 0.02
 DEFAULT_MAX_AGE_DAYS = 90
 
@@ -73,6 +105,11 @@ def check_required_fields(invoice: Invoice, ctx: RuleContext) -> CheckResult:
 
 
 def check_amount_consistency(invoice: Invoice, ctx: RuleContext) -> CheckResult:
+    """金额勾稽：不含税金额 + 税额 应等于 价税合计。
+
+    两边都先 round 到 2 位再比，差值超过 0.02 元判 BLOCK。
+    evidence 里带上期望值、实际值和差值，财务复核时能直接看到差在哪。
+    """
     expected = round(invoice.amount + invoice.tax, 2)
     delta = round(abs(expected - invoice.total), 2)
     if delta > AMOUNT_TOLERANCE:
@@ -161,6 +198,13 @@ def check_tax_id(invoice: Invoice, ctx: RuleContext) -> CheckResult:
 
 
 def check_duplicate(invoice: Invoice, ctx: RuleContext) -> CheckResult:
+    """查重：指纹命中历史库就 BLOCK，未命中则把指纹加入内存集合。
+
+    这个函数有**副作用**：ctx.seen 会在通过后新增本次指纹。
+    所以同一进程里重复审核同一张票，第二次会判重复报销；
+    POST /api/reset 重建 RuleEngine 后才会恢复。生产实现应改为
+    数据库唯一索引 + 事务，不能依赖进程内存。
+    """
     fingerprint = invoice.fingerprint()
     if fingerprint in ctx.seen:
         return _problem(
@@ -213,6 +257,9 @@ def check_policy_match(invoice: Invoice, ctx: RuleContext) -> CheckResult:
     )
 
 
+# 执行顺序 = 报告里的展示顺序。全部是纯函数（除 check_duplicate 会
+# 往 ctx.seen 写指纹外，都不带副作用），所以能逐条写单元测试。
+# 加新规则时把函数加进这个元组即可，RuleEngine.run 会自动执行。
 RULES = (
     check_required_fields,
     check_amount_consistency,
@@ -238,6 +285,9 @@ class RuleEngine:
         self.policy = policy or PolicyStore()
         self.today = today or date.today()
         self.max_age_days = max_age_days
+        # 查重指纹库：从 history.json 载入的初始集合，只存活于本进程。
+        # check_duplicate 会把新票据的指纹 add 进来，因此反复审核同一张票
+        # 会从 pass 变成 reject；POST /api/reset 重建引擎后才恢复。
         self.seen: Set[str] = set()
         for item in history or ():
             probe = Invoice.from_dict({
@@ -248,5 +298,11 @@ class RuleEngine:
             self.seen.add(probe.fingerprint())
 
     def run(self, invoice: Invoice) -> List[CheckResult]:
+        """顺序执行 RULES 里的全部规则，返回检查明细列表。
+
+        RuleContext 把制度库、查重集合、今天、时效阈值打包传给每条规则；
+        规则之间通过这个 ctx 共享状态（主要是查重指纹）。
+        这里只产出明细，不判最终结论 —— 映射在 agent.py / workflow.py。
+        """
         ctx = RuleContext(self.policy, self.seen, self.today, self.max_age_days)
         return [rule(invoice, ctx) for rule in RULES]
