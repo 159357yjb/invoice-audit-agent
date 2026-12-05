@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 import re
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,9 +30,11 @@ def build() -> dict:
             "raw_text": item["raw_text"],
         }
         # 每个样本用独立 Agent，避免查重指纹相互干扰
-        reports[item["name"]] = AuditAgent().audit(payload).to_dict()
+        report = AuditAgent().audit(payload).to_dict()
+        # 页面不展示生成时间，去掉它以保证重复生成结果完全一致
+        report.pop("created_at", None)
+        reports[item["name"]] = report
     return {
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "samples": samples,
         "reports": reports,
     }
@@ -50,7 +51,8 @@ def main() -> int:
     block = "%s\nwindow.DEMO_DATA = %s;\n%s" % (BEGIN, payload, END)
     pattern = re.compile(re.escape(BEGIN) + r".*?" + re.escape(END), re.S)
     updated, count = pattern.subn(lambda _: block, html, count=1)
-    PAGE.write_text(updated, encoding="utf-8")
+    with PAGE.open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(updated)
     print("已写入 %d 个样本 / %d 份报告 → %s" % (
         len(data["samples"]), len(data["reports"]), PAGE.name,
     ))
