@@ -411,6 +411,8 @@ INVOICE_BUSINESS_CALLBACK_URL=http://127.0.0.1:8100/api/callback \
 
 ### 7.3 环境变量
 
+变量只放环境变量或本地 `.env`（CLI 启动时用标准库读取，shell 变量优先，`.env` 已被 git 忽略）；仓库不附带任何密钥，需由使用方自行申请模型服务或指向本地自建服务。
+
 | 变量 | 说明 | 默认 |
 | --- | --- | --- |
 | `INVOICE_LLM_BASE_URL` | OpenAI 兼容端点 | `https://api.openai.com/v1` |

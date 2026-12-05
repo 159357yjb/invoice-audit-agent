@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import List, Optional
@@ -13,6 +14,31 @@ from .rules import DEFAULT_MAX_AGE_DAYS
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_INPUT = ROOT / "data" / "samples" / "normal.json"
+
+
+def load_dotenv(path: Optional[Path] = None) -> int:
+    """用标准库把 .env 的 KEY=VALUE 读进环境变量。
+
+    仓库只提供 .env.example，真实 .env 由使用方自行创建且已被 git 忽略。
+    shell 里已存在的变量优先，不被文件覆盖。返回实际注入的条数。
+    """
+    env_path = Path(path) if path else ROOT / ".env"
+    if not env_path.is_file():
+        return 0
+    loaded = 0
+    for raw in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key, value = key.strip(), value.strip()
+        if not key or key in os.environ:
+            continue
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+            value = value[1:-1]
+        os.environ[key] = value
+        loaded += 1
+    return loaded
 
 
 def _collect(path: Path) -> List[Path]:
@@ -51,6 +77,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         except (OSError, ValueError):
             pass
 
+    load_dotenv()
     args = build_parser().parse_args(argv)
     if args.serve:
         from .webapp import serve

@@ -147,6 +147,8 @@ cp .env.example .env   # 按需填写，.env 已在 .gitignore 中
 python -m invoice_audit.cli --input data/samples/normal.json --llm
 ```
 
+CLI 启动时用标准库读取仓库根目录的 `.env`（不依赖 python-dotenv），**shell 里已存在的环境变量优先**。也可以不建 `.env`，直接在命令行前缀写变量，例如 `INVOICE_LLM_API_KEY=xxx python -m invoice_audit.cli --serve`。Web 服务同样通过 CLI 启动，因此也需要重启才会读到新配置。
+
 | 变量 | 说明 | 默认值 |
 | --- | --- | --- |
 | `INVOICE_LLM_BASE_URL` | OpenAI 兼容端点 | `https://api.openai.com/v1` |
