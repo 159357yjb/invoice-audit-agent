@@ -4,6 +4,8 @@
 
 它被设计成一层可插拔的 AI 能力：既能通过 REST 契约接入真实业务系统（原系统只需在审批流里加一个服务节点），也能用合成数据的模拟系统独立跑通、单独发 GitHub。
 
+仓库内另外提供一套**本地三端形态**：`java/` 是 Spring Boot 2.5.14 业务网关，`web/vue/` 是 Vue 3 控制台，Python 继续只负责 AI。三者都跑在本机、只用合成数据，不需要公司项目的任何代码。
+
 > 完整架构、设计取舍、集成步骤、合规边界与演进路线见 [技术方案文档](docs/technical-design.md)。
 
 > 本仓库所有票据、公司名称、税号、制度与合同条文均为**虚构合成数据**；不包含任何真实业务系统的代码、表结构、地址或账号。
@@ -61,6 +63,47 @@ python adapters/mock_business_system.py
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+## 三端运行（Java 网关 + Vue 3 + Python AI）
+
+仓库内另带一套**本地三端形态**，演示「Java / Vue 做业务与展示、Python 只做 AI」的分工。全部使用合成数据，不依赖公司项目的任何代码；原来的单文件页面 `web/index.html` 仍然保留，可继续单独使用。
+
+```text
+浏览器 http://127.0.0.1:8080
+   ↓ 同源 /api/*（Vue 3 控制台，静态资源由 Java 托管）
+Java 网关 :8080     Spring Boot 2.5.14 / Java 8
+   ↓ RestTemplate + X-Request-Id + 超时降级
+Python AI 服务 :8000  规则 / RAG / 工作流 / LLM
+   ↓（可选）
+模拟业务系统 :8100  接收结论回写
+```
+
+需要 Python 3.9+、JDK 8+、Maven 3.3+。首次构建 Maven 会下载 `spring-boot-maven-plugin` 及其依赖，之后依赖已缓存、构建很快。**重新打包前先停掉正在运行的 Java 进程**（Windows 会锁住 jar，导致 repackage 失败）。
+
+```bash
+# 终端 1：Python AI 服务（原有命令，一行未改）
+python -m invoice_audit.cli --serve --port 8000
+
+# 终端 2：构建并启动 Java 网关（同时托管 Vue 页面）
+mvn -f java/pom.xml -DskipTests package
+java -jar java/target/invoice-audit-gateway-0.1.0.jar
+
+# 可选终端 3：模拟业务系统，接收工作流回写
+python adapters/mock_business_system.py
+```
+
+浏览器打开 `http://127.0.0.1:8080`；`AI_SERVICE_BASE_URL` 可覆盖 Python 服务地址。
+
+| 进程 | 技术 | 端口 | 职责 |
+| --- | --- | --- | --- |
+| Vue 控制台 | Vue 3.5.13（全局构建版，随仓库 vendored） | 由 Java 托管 | 台账、详情抽屉、RAG 问答、工作流轨迹，只调同源接口 |
+| Java 网关 | Spring Boot 2.5.14 / Java 8 | 8080 | 统一返回体、字段透传、超时降级、请求 ID、托管静态资源 |
+| Python AI 服务 | 标准库 `http.server` | 8000 | 8 条规则、RAG、工作流、LLM 抽取与说明 |
+| 模拟业务系统 | 标准库 `http.server` | 8100 | 可选，接收结论回写 |
+
+三条约束：**Vue 不直连 Python**（Python 无认证/TLS，且带管理端点）；Java 不代理 `POST /api/reset` 与 `POST /api/mode`；AI 服务不可用时审核接口统一降级为 `review`，不阻断流程。判定权仍在 Python 的 `rules.py`，Java 不做结论计算。
+
+Vue 运行时放在 `web/vue/vendor/vue.global.prod.js`（Vue 3.5.13，MIT），因此前端**不需要 npm install、不需要打包**，clone 后有 JDK 就能起整套页面。接口清单见 [docs/backend-contract.md](docs/backend-contract.md) 第九章。
 
 ## Web 页面
 
@@ -207,6 +250,7 @@ reports/         CLI 生成的报告（默认不入库）
 - [x] RAG 检索与制度问答（含原文溯源）
 - [x] 可配置工作流、人工复核暂停 / 恢复、业务系统回写
 - [x] 真实系统对接契约与 Activiti 接入示例
+- [x] Java 业务网关 + Vue 3 控制台（本地三端形态）
 - [ ] 真实 OCR / 视觉大模型适配器（支持上传票据图片）
 - [ ] 向量数据库持久化与增量索引
 - [ ] 评测集：规则准确率与 RAG 召回基准

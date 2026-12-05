@@ -165,6 +165,54 @@ flowchart LR
 4. **全程可溯源**：结论 → 检查项 → 规则 → 制度条款 → 文档片段 → 节点轨迹，逐层可查。
 5. **零依赖基线**：核心链路只用 Python 标准库，保证「clone 即跑」，第三方能力全部是可选项。
 
+### 3.4 本地三端部署形态（v1.1 新增）
+
+3.1 描述的是**生产目标形态**（真实 Java 业务系统通过 ServiceTask 接入）。为了在仓库内就能演示这种分工，v1.1 增加了一套完全独立、只用合成数据的本地三端形态：
+
+```mermaid
+flowchart LR
+    subgraph FE["展示层（Vue 3，静态资源由 Java 托管）"]
+        F1["工作台 / 单据台账"]
+        F2["详情抽屉 / RAG 问答"]
+        F3["工作流轨迹 / 人工复核"]
+    end
+
+    subgraph GW["业务网关层（Spring Boot 2.5.14 / Java 8 :8080）"]
+        G1["统一返回体 ApiResult"]
+        G2["X-Request-Id 透传"]
+        G3["超时与降级策略"]
+        G4["静态资源托管"]
+        G1 --> G2 --> G3
+    end
+
+    subgraph AI["AI 中台层（Python :8000，接口零改动）"]
+        P1["REST 契约 v1"]
+        P2["8 条规则 / RAG / 工作流"]
+        P3["LLM 抽取与说明"]
+        P1 --> P2 --> P3
+    end
+
+    F1 --> G1
+    F2 --> G1
+    F3 --> G1
+    G3 -->|"RestTemplate / HTTP + JSON"| P1
+    G4 -.->|"同源 /api/*"| FE
+```
+
+| 层 | 目录 | 关键约束 |
+| --- | --- | --- |
+| Vue 3 控制台 | `web/vue/` | 只调同源 `/api/*`；运行时 vendored（`Vue 3.5.13 / MIT`），无需 npm install 与构建 |
+| Java 网关 | `java/`（controller / service / client / common / config） | 不做结论计算；不代理 `/api/reset` 与 `POST /api/mode`；统一 `ApiResult` 与 `X-Request-Id` |
+| Python AI 服务 | `invoice_audit/` | 接口、规则、判定口径全部不变；继续只绑定回环地址 |
+
+设计要点：
+
+1. **收口而非直连**：Python 服务无认证、无 TLS、CORS 默认 `*`，且带管理端点；浏览器直连等于把管理接口暴露出去。所有跨域、鉴权扩展点、字段映射与审计都由 Java 承担。
+2. **判定权不变**：Java 只转发与包装，不解释、不改写 `verdict`。降级时返回固定的 `review`，不伪造结论。
+3. **不双写**：本地演示里结论回写仍由 Python 的 `BusinessSink` 发给可选模拟业务系统；接真实业务系统时应关闭 Python 侧回写，改由 Java / Activiti 统一落库（见 6.4）。
+4. **保留原有单文件页面**：`web/index.html` 继续作为零依赖离线预览存在，可直连 8000；两套前端互不依赖。
+5. **构建产物不入库**：`java/target/` 与 `*.jar` 已加入 `.gitignore`，仓库只保存源码与 vendored 的 Vue 运行时。
+
 ---
 
 ## 4. AI 中台详细设计
@@ -583,6 +631,11 @@ python -m unittest discover -s tests -v                        # 全量测试
 ```
 invoice_audit/        核心包：models / extractor / rules / policy / agent
                       rag / workflow / report / cli / webapp
+java/                 Spring Boot 2.5.14 业务网关（controller / service / client）
+                      pom.xml + application.yml，构建产物 target/ 不入库
+web/vue/              Vue 3 控制台（index.html / app.js / style.css）
+                      vendor/vue.global.prod.js 为 vendored 运行时，MIT
+web/index.html        零依赖单文件离线预览页（原有，保留）
 data/docs/            RAG 语料（4 篇合成制度文档）
 data/samples/         6 张合成票据 + 历史指纹库
 data/workflows/       2 份 JSON 流程定义
@@ -622,3 +675,4 @@ examples/ reports/    编程示例 / 生成的报告（不入库）
 | --- | --- | --- |
 | v1.0 | 2026-12-05 | 首版，对应 RAG + 可配置工作流 + 业务系统对接层完成后的架构状态 |
 | v1.0.1 | 2026-12-05 | 非目标与局限清单补充工具调用 / 多智能体现状；第 11 章新增 11.1 待办计划（仅规划，代码未改） |
+| v1.1 | 2026-12-05 | 新增本地三端形态：Spring Boot 2.5.14 网关 + Vue 3 控制台 + 原 Python AI 服务；第 3.4 节、契约第九章、附录 A 同步；Python 接口零改动 |

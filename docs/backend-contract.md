@@ -334,3 +334,55 @@ public class InvoiceAuditController {
 ## 八、安全提醒
 
 内置演示服务只绑定回环地址、**没有认证、没有限流**，仅供本地开发。若要把自己的后端暴露到网络，请自行加上认证、访问控制、日志脱敏和速率限制；不要在返回体里带上真实客户信息或密钥。
+
+## 九、Java 网关与 Vue 前端（本地三端形态）
+
+仓库内的 `java/` 与 `web/vue/` 提供一套本地三端部署：Vue 页面由 Java 托管，浏览器只调同源 `/api/*`，Java 用 `RestTemplate` 转发到 Python AI 服务。Python 侧接口、字段与结论口径**完全没有改动**。
+
+### 9.1 网关接口（在契约 v1 之上的业务收口）
+
+| Java 接口 | 方法 | 转发到 Python | 说明 |
+| --- | --- | --- | --- |
+| `/api/health` | GET | `/api/health` | 聚合 Java 自身信息、AI 服务状态、调用链路与受保护端点清单 |
+| `/api/dashboard` | GET | `/api/health` + `/api/samples` | 工作台 KPI，只做聚合，不预生成审核结论 |
+| `/api/invoices` | GET | `/api/samples` + `/api/invoices` | 合并内置样本与业务系统待审单据 |
+| `/api/audit` | POST | `/api/audit` | 单票审核；下游不可用时降级为 `review` |
+| `/api/rag/ask` | POST | `/api/rag/ask` | 制度问答，返回答案与引用片段 |
+| `/api/workflows` | GET | `/api/workflows` | 流程定义清单 |
+| `/api/workflow/run` | POST | `/api/workflow/run` | 执行流程，返回 `run_id` / `trace` / `verdict` |
+| `/api/workflow/resume` | POST | `/api/workflow/resume` | 人工复核恢复 |
+| `/api/workflow/runs/{runId}` | GET | `/api/workflow/runs/{runId}` | 查询流程实例 |
+
+**不对外暴露** `POST /api/reset`（清空内存状态）与 `POST /api/mode`（切换 AI 模式）：这两个是管理端点，只能由运维在 Python 服务侧直接调用。这是「浏览器不直连 Python」原则的具体落地。
+
+### 9.2 统一返回体
+
+Java 把 Python 的裸 JSON 包成企业常见的信封结构：
+
+```json
+{
+  "code": 200,
+  "msg": "ok",
+  "data": { "...": "原始响应原样放在这里" },
+  "requestId": "a1b2c3d4",
+  "degraded": false
+}
+```
+
+- `requestId` 由网关生成（或沿用请求头 `X-Request-Id`），并以同一值透传给 Python，便于跨语言串联日志。
+- AI 服务不可用时 `code` 仍为 200，但 `degraded=true`、`msg` 说明原因；`/api/audit` 的 `data` 为固定的 `verdict=review` 降级报告，绝不伪造 `pass` / `reject`。
+- 非审核类接口调用失败时 HTTP 状态仍为 200，但响应体 `code=502`、`degraded=true`，前端按信封统一解析并显示明确错误，而不是空白页。
+
+### 9.3 超时与降级
+
+`gateway.ai.connect-timeout-ms`（默认 3000）与 `gateway.ai.read-timeout-ms`（默认 30000）分别控制连接与读取超时；LLM 抽取可能较慢，读取超时需留足余量。连接失败、读超时、非 2xx 响应统一包装为下游不可用，审核类接口降级为人工复核，其余接口返回 502。
+
+### 9.4 启动
+
+```bash
+python -m invoice_audit.cli --serve --port 8000
+mvn -f java/pom.xml -DskipTests package
+java -jar java/target/invoice-audit-gateway-0.1.0.jar
+```
+
+浏览器访问 `http://127.0.0.1:8080`。`AI_SERVICE_BASE_URL` 可覆盖下游地址。Vue 运行时已随仓库 vendored，不需要 Node 或 npm install。

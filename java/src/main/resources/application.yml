@@ -1,0 +1,16 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: invoice-audit-gateway
+  jackson:
+    default-property-inclusion: non_null
+
+gateway:
+  ai:
+    base-url: ${AI_SERVICE_BASE_URL:http://127.0.0.1:8000}
+    connect-timeout-ms: 3000
+    read-timeout-ms: 30000

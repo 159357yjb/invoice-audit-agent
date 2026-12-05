@@ -6,6 +6,11 @@
 *.key
 secrets.*
 
+# Java / Maven 构建产物
+java/target/
+*.class
+*.jar
+
 # Python
 __pycache__/
 *.py[cod]
