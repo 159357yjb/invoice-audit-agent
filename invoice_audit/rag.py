@@ -1,6 +1,22 @@
 """检索增强层（RAG）：制度文档 → 切片 → 向量 → 检索 → 带引用的答案。
 
-【一条完整的数据流】
+【两种后端，同一套对外接口】
+    local（默认）   零依赖手写实现：split_document + LocalEmbedder/RemoteEmbedder
+                    + VectorStore 手写余弦检索。见下方各节说明。
+    langgraph       可选后端，需 ``pip install -e ".[langgraph]"``，
+                    用 LangChain 的 MarkdownHeaderTextSplitter +
+                    RecursiveCharacterTextSplitter 切片、InMemoryVectorStore
+                    建索引、Retriever 检索、LCEL 链生成答案，
+                    并用 LangGraph 的 StateGraph 编排「检索 → 命中判定 → 生成」。
+                    通过 INVOICE_RAG_BACKEND=langgraph 或 RAGEngine(backend=...)
+                    启用；未安装依赖时本文件仍能正常导入，行为与原来完全一致。
+    两种后端都返回同样的 answer/sources/mode/embedder 结构，
+    所以 webapp.py、workflow.py、前端一行都不用改。
+    LangGraph 版把项目自己的 OpenAI 兼容 HTTP 客户端包成 LangChain 的
+    Embeddings / Runnable，是为了保留「对话端点与向量端点分开配置」和
+    无密钥离线降级这两条已验证的能力。
+
+【一条完整的数据流（local 后端）】
     data/docs/*.md（4 篇合成制度范文，可用 INVOICE_DOC_DIR 指向外部真实文档）
         │ split_document()：按 Markdown 标题分节，长段落再按 260 字滑窗切
         ▼
@@ -50,7 +66,29 @@ import sys
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, TypedDict
+
+# ── 可选依赖探测 ──────────────────────────────────────────────────────
+# 这些包只在 langgraph 后端用到。缺包时不能让整个模块 import 失败，
+# 否则零依赖版（三端联调、离线 CLI、65 项测试）会一起崩掉。
+try:
+    from langchain_core.documents import Document
+    from langchain_core.embeddings import Embeddings
+    from langchain_core.output_parsers import StrOutputParser
+    from langchain_core.prompts import PromptTemplate
+    from langchain_core.runnables import RunnableLambda
+    from langchain_core.vectorstores import InMemoryVectorStore
+    from langchain_text_splitters import (
+        MarkdownHeaderTextSplitter,
+        RecursiveCharacterTextSplitter,
+    )
+    from langgraph.graph import END, START, StateGraph
+
+    LANGGRAPH_AVAILABLE = True
+except ImportError:  # pragma: no cover - 取决于是否安装可选依赖
+    LANGGRAPH_AVAILABLE = False
+    # 类定义时会被求值，给一个占位基类；缺包时 LangGraph 后端本身会被拒绝启用。
+    Embeddings = object  # type: ignore[misc,assignment]
 
 ROOT = Path(__file__).resolve().parent.parent
 DOC_DIR = ROOT / "data" / "docs"
@@ -320,27 +358,309 @@ def chat_completion(prompt: str, timeout: int = 20) -> str:
         raise EmbeddingUnavailable("生成失败: %s" % exc) from exc
 
 
-class RAGEngine:
-    """对外提供检索与问答，审核节点与问答接口共用同一份索引。"""
+# ── LangGraph 后端：LangChain 组件 + StateGraph 编排 ────────────────────
+# 设计取舍：
+#   * 不引入 langchain-openai / openai SDK。模型调用层继续用本文件的
+#     chat_completion()（标准库 urllib），因为它实测过「本机对话代理 +
+#     百炼 embedding」这种双端点配置，且失败会抛 EmbeddingUnavailable
+#     供上层降级。LangChain 侧只负责切片、向量库、Retriever、Prompt 与解析。
+#   * 新类都保持 VectorStore 的 build_from_dir()/search()/chunks 形状，
+#     RAGEngine 只换 self.store，webapp.py / workflow.py / 前端完全无感。
 
-    def __init__(self, doc_dir: Optional[Path] = None, use_llm: bool = False) -> None:
+_HEADERS_TO_SPLIT_ON = [("#", "h1"), ("##", "h2"), ("###", "h3")]
+
+
+class CompatEmbeddings(Embeddings):
+    """把项目自己的 embedder 适配成 LangChain 的 Embeddings 接口。
+
+    LangChain 的 VectorStore 只认 embed_documents(list[str]) 与
+    embed_query(str)。这里做一层转发，好处是：
+      1. RemoteEmbedder 的 OpenAI 兼容请求、独立 INVOICE_EMBEDDING_* 配置
+         和失败语义全部复用，不用再维护一份 SDK 配置；
+      2. 没配密钥时把 LocalEmbedder 包进来，LangGraph 版索引照样能建，
+         离线演示不会变成空知识库；
+      3. embedding 失败仍抛 EmbeddingUnavailable，RAGEngine 的降级循环有效。
+    """
+
+    def __init__(self, embedder: Any) -> None:
+        self.inner = embedder
+        # mode 仍取底层名字（local-hash / openai-embeddings），保证 /api/health
+        # 和 README 里「怎么判断是不是真语义向量」的口径不变。
+        self.name = getattr(embedder, "name", "unknown")
+
+    def embed_documents(self, texts: List[str]) -> List[List[float]]:
+        """建索引时批量向量化；失败不吞异常，交给上层整体降级。"""
+        return [self.inner.embed(text) for text in texts]
+
+    def embed_query(self, text: str) -> List[float]:
+        """检索时把问题向量化，必须与文档用同一个 embedder。"""
+        return self.inner.embed(text)
+
+
+def split_document_langchain(
+    doc_id: str,
+    title: str,
+    text: str,
+    chunk_size: int = 260,
+    chunk_overlap: int = 40,
+) -> List[Any]:
+    """用 LangChain 的 Markdown 分节 + 递归字符切分替代手写 split_document()。
+
+    返回 LangChain Document，metadata 里保留本项目的溯源字段
+    （chunk_id / doc_id / title / section / text），因此 sources 契约不变。
+    page_content 用「小节标题重复两次 + 正文」参与向量化，沿用原实现里
+    提高标题权重的技巧；metadata["text"] 才是给页面看的原文。
+
+    两个必须保留的边界处理：
+      * 只有一级标题或纯文本的外部制度文档，整篇当一个条款切，
+        否则 MarkdownHeaderTextSplitter 会切出 0 片（这个坑以前修过）；
+      * 存在 ##/### 时，文档级 # 标题下的介绍段不进索引，避免标题噪声。
+    """
+    has_subsections = any(re.match(r"^#{2,3}\s", line) for line in text.splitlines())
+    if has_subsections:
+        header_docs = MarkdownHeaderTextSplitter(
+            headers_to_split_on=_HEADERS_TO_SPLIT_ON,
+            strip_headers=True,  # 标题进 metadata，不重复出现在正文里
+        ).split_text(text)
+    else:
+        header_docs = [Document(page_content=text.strip(), metadata={})]
+
+    # 中文语料按段落 → 换行 → 句号/分号递归切，超长才按字符切；
+    # chunk_overlap 让跨片段的条款不至于被拦腰截断。
+    sub_splitter = RecursiveCharacterTextSplitter(
+        chunk_size=chunk_size,
+        chunk_overlap=chunk_overlap,
+        separators=["\n\n", "\n", "。", "；", " ", ""],
+    )
+
+    documents: List[Any] = []
+    index = 0
+    for header_doc in header_docs:
+        metadata = dict(header_doc.metadata or {})
+        if has_subsections and not (metadata.get("h2") or metadata.get("h3")):
+            continue
+        # 取最深一级标题作为 section，贴近原实现只显示条款名的效果
+        section = (
+            metadata.get("h3") or metadata.get("h2")
+            or metadata.get("h1") or title
+        )
+        for piece in sub_splitter.split_text(header_doc.page_content):
+            piece = piece.strip()
+            if not piece:
+                continue
+            index += 1
+            documents.append(Document(
+                page_content=(str(section) + " ") * 2 + piece,
+                metadata={
+                    "chunk_id": "%s#%02d" % (doc_id, index),
+                    "doc_id": doc_id,
+                    "title": title,
+                    "section": str(section),
+                    "text": piece,
+                },
+            ))
+    return documents
+
+
+class LangChainVectorStore:
+    """langchain_core 的 InMemoryVectorStore 包装，替换手写余弦检索。
+
+    对外形状与 VectorStore 一致：build_from_dir() 返回切片数、
+    search() 返回带 score 的 sources、.chunks 供 chunk_count() 取长度。
+    self.retriever 是框架原生 Retriever，后面 workflow.py 改 LangGraph 时
+    可以直接把检索挂成主图里的一个节点。
+    """
+
+    def __init__(self, embedder: Any) -> None:
+        self.embedder = embedder
+        self.store: Any = None
+        self.retriever: Any = None
+        self.chunks: List[Any] = []
+
+    def build_from_dir(self, doc_dir: Optional[Path] = None) -> int:
+        doc_dir = Path(doc_dir) if doc_dir else default_doc_dir()
+        documents: List[Any] = []
+        files = sorted(doc_dir.glob("*.md"))
+        for path in files:
+            title = path.stem.replace("_", " ")
+            documents.extend(split_document_langchain(
+                path.stem, title, path.read_text(encoding="utf-8")
+            ))
+        self.store = InMemoryVectorStore(self.embedder)
+        if documents:
+            # add_documents 内部批量调 embed_documents()；远程挂了会抛
+            # EmbeddingUnavailable，由 RAGEngine 换 LocalEmbedder 整体重建。
+            self.store.add_documents(documents)
+        self.retriever = self.store.as_retriever(search_kwargs={"k": 3})
+        self.chunks = documents
+        if not self.chunks:
+            print(
+                "[invoice_audit] 警告：LangGraph 后端在 %s 未建立任何索引片段"
+                "（.md 文件 %d 个），请检查 INVOICE_DOC_DIR 与文档正文。"
+                % (doc_dir, len(files)),
+                file=sys.stderr,
+            )
+        return len(self.chunks)
+
+    def search(self, query: str, top_k: int = 3) -> List[Dict[str, Any]]:
+        """用 similarity_search_with_score 而非 retriever，因为前端要显示 score。
+
+        框架已按相似度降序排好；这里把 metadata 摊平成原来 sources 的字段，
+        于是 answer() / 工作流 / 页面拿到的 dict 与 local 后端逐字段一致。
+        """
+        if self.store is None:
+            return []
+        pairs = self.store.similarity_search_with_score(query, k=top_k)
+        keys = ("chunk_id", "doc_id", "title", "section", "text")
+        return [
+            dict(score=round(float(score), 4), **{key: doc.metadata[key] for key in keys})
+            for doc, score in pairs if score > 0
+        ]
+
+
+def build_answer_chain() -> Any:
+    """LCEL 链：PromptTemplate → 模型调用 → StrOutputParser。
+
+    模型调用这一环用 RunnableLambda 包住 chat_completion()，而不是
+    ChatOpenAI：本项目的对话端点是可通过 INVOICE_LLM_BASE_URL 指向的
+    OpenAI 兼容代理，复用自写客户端最稳。要换官方实现时，只需把
+    RunnableLambda 换成 ChatOpenAI 并加 langchain-openai 依赖。
+    """
+    prompt = PromptTemplate.from_template(
+        _ANSWER_PROMPT + "{context}\n\n问题：{question}"
+    )
+    invoke_model = RunnableLambda(lambda value: chat_completion(value.to_string()))
+    return prompt | invoke_model | StrOutputParser()
+
+
+class RAGState(TypedDict, total=False):
+    """LangGraph 状态：节点间只传递这几个字段，便于打断点看每一步。"""
+
+    question: str
+    use_llm: bool
+    hits: List[Dict[str, Any]]
+    answer: str
+    sources: List[Dict[str, Any]]
+    mode: str
+    embedder: str
+    note: str
+
+
+def build_rag_graph(engine: Any) -> Any:
+    """把 RAG 编成 LangGraph 状态图，返回编译后的 Runnable。
+
+        START → retrieve ─┬─ 有命中 → generate → END
+                          └─ 无命中 → no_hit  → END
+
+    编译后的子图本身是 Runnable，workflow.py 改 LangGraph 时可以直接
+    .invoke({"question": ...}) 或挂成一个节点，不用重写检索逻辑。
+    """
+    chain = build_answer_chain()
+
+    def retrieve_node(state: RAGState) -> Dict[str, Any]:
+        return {"hits": engine.retrieve(state["question"], 3)}
+
+    def route_after_retrieve(state: RAGState) -> str:
+        # 条件边是 LangGraph 相对「写死 if/else」最直观的价值：
+        # 没命中就短路到 no_hit，绝不把空 context 交给模型编答案。
+        return "generate" if state.get("hits") else "no_hit"
+
+    def generate_node(state: RAGState) -> Dict[str, Any]:
+        hits = state["hits"]
+        context = "\n\n".join(
+            "[%s] %s · %s\n%s" % (
+                item["chunk_id"], item["title"], item["section"], item["text"],
+            )
+            for item in hits
+        )
+        base = {"sources": hits, "embedder": engine.mode}
+        if not state.get("use_llm"):
+            return dict(base, answer=engine._extractive(hits), mode="extractive")
+        try:
+            answer = chain.invoke({"context": context, "question": state["question"]})
+            return dict(base, answer=answer, mode="llm")
+        except Exception as exc:  # LangChain 会把 RunnableLambda 的异常包一层
+            # 生成失败一律降级为抽取式并留痕，与原 answer() 的
+            # extractive-fallback 语义保持一致。
+            return dict(
+                base,
+                answer=engine._extractive(hits),
+                mode="extractive-fallback",
+                note="模型生成失败: %s" % exc,
+            )
+
+    def no_hit_node(state: RAGState) -> Dict[str, Any]:
+        return {
+            "answer": "知识库中没有检索到相关条款，建议转人工确认。",
+            "sources": [], "mode": "no-hit", "embedder": engine.mode,
+        }
+
+    builder = StateGraph(RAGState)
+    builder.add_node("retrieve", retrieve_node)
+    builder.add_node("generate", generate_node)
+    builder.add_node("no_hit", no_hit_node)
+    builder.add_edge(START, "retrieve")
+    builder.add_conditional_edges(
+        "retrieve",
+        route_after_retrieve,
+        {"generate": "generate", "no_hit": "no_hit"},
+    )
+    builder.add_edge("generate", END)
+    builder.add_edge("no_hit", END)
+    return builder.compile()
+
+
+class RAGEngine:
+    """对外提供检索与问答，审核节点与问答接口共用同一份索引。
+
+    backend="local"     默认，零依赖手写实现（原有行为与测试基线）；
+    backend="langgraph" 走 LangChain 组件 + LangGraph 状态图。
+    也可用环境变量 INVOICE_RAG_BACKEND 全局切换。
+    """
+
+    def __init__(
+        self,
+        doc_dir: Optional[Path] = None,
+        use_llm: bool = False,
+        backend: Optional[str] = None,
+    ) -> None:
         self.doc_dir = Path(doc_dir) if doc_dir else default_doc_dir()
+        # 后端选择：显式参数 > 环境变量 > 默认 local（保持零依赖基线）。
+        self.backend = (
+            backend or os.getenv("INVOICE_RAG_BACKEND", "local")
+        ).strip().lower()
+        if self.backend not in ("local", "langgraph"):
+            raise ValueError(
+                "INVOICE_RAG_BACKEND 只支持 local / langgraph，收到 %r" % self.backend
+            )
+        if self.backend == "langgraph" and not LANGGRAPH_AVAILABLE:
+            raise RuntimeError(
+                'LangGraph 后端需要可选依赖：pip install -e ".[langgraph]"'
+            )
         # 只在「启用 AI 模式 + 具备向量服务条件」时才用远程语义向量。
-        # 建索引期间任何一次 embed 失败，就整体换回 LocalEmbedder
-        # 重新建一遍，并把 fallback 置 True（mode 显示 local-fallback），
-        # 保证知识库不会因为模型服务抖动而变成空索引。
         self.embedder: Any = (
             RemoteEmbedder() if (use_llm and remote_embedding_enabled()) else LocalEmbedder()
         )
-        self.store = VectorStore(self.embedder)
         self.fallback = False
-        try:
-            self.store.build_from_dir(self.doc_dir)
-        except EmbeddingUnavailable:
-            self.embedder = LocalEmbedder()
-            self.store = VectorStore(self.embedder)
-            self.store.build_from_dir(self.doc_dir)
-            self.fallback = True
+        self.graph: Any = None
+        # 建索引最多两轮：任一切片 embed 失败就整体换 LocalEmbedder 重建，
+        # 并把 fallback 置 True（mode 显示 local-fallback），保证知识库不会
+        # 因为模型服务抖动而静默变空。两种后端都遵守这个约定。
+        for attempt in range(2):
+            self.store: Any = (
+                LangChainVectorStore(CompatEmbeddings(self.embedder))
+                if self.backend == "langgraph" else VectorStore(self.embedder)
+            )
+            try:
+                self.store.build_from_dir(self.doc_dir)
+                break
+            except EmbeddingUnavailable:
+                if attempt or isinstance(self.embedder, LocalEmbedder):
+                    raise
+                self.embedder = LocalEmbedder()
+                self.fallback = True
+        if self.backend == "langgraph":
+            self.graph = build_rag_graph(self)
 
     @property
     def mode(self) -> str:
@@ -364,7 +684,17 @@ class RAGEngine:
           extractive-fallback  模型生成失败，回退抽取式并带失败原因
         无论哪种模式都返回 sources 原文片段（带 chunk_id 与 score），
         页面可以把答案与依据逐条对照，避免「模型说了算」。
+
+        langgraph 后端改由 StateGraph 走同样的四个分支：
+        retrieve →（有命中？）generate / no_hit，节点里再决定
+        llm / extractive / extractive-fallback。返回体字段完全一致，
+        所以 /api/rag/ask 的契约不变。
         """
+        if self.backend == "langgraph":
+            state = self.graph.invoke({"question": question, "use_llm": use_llm})
+            keys = ("answer", "sources", "mode", "embedder", "note")
+            return {key: state[key] for key in keys if key in state}
+
         hits = self.retrieve(question, 3)
         if not hits:
             return {

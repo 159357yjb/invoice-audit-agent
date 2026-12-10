@@ -288,7 +288,7 @@ flowchart LR
 
 ### 4.5 工作流引擎
 
-流程定义放在 `data/workflows/*.json`，引擎按 `entry` 逐节点执行，节点类型在 `WorkflowEngine.handlers` 注册，新增类型只需加一个处理函数。
+流程定义放在 `data/workflows/*.json`，引擎按 `entry` 逐节点执行，节点类型在 `WorkflowEngine.handlers` 注册，新增类型只需加一个处理函数。默认由自研 `WorkflowEngine` 执行；设置 `INVOICE_WORKFLOW_BACKEND=langgraph` 后，同一份 JSON 由 LangGraph `StateGraph` 执行，节点仍复用同一组处理函数，返回体的 `engine` / `checkpoint` 可用于核对实际运行时。
 
 | 节点类型 | 作用 |
 | --- | --- |
@@ -473,6 +473,8 @@ INVOICE_BUSINESS_CALLBACK_URL=http://127.0.0.1:8100/api/callback \
 | `INVOICE_DOC_DIR` | 知识库语料目录，可指向仓库外的真实制度文档 | `data/docs/`（合成） |
 | `INVOICE_BUSINESS_CALLBACK_URL` | 工作流结论回写地址 | 空（内存 sink） |
 | `INVOICE_DEFAULT_AI_MODE` | 设为 `1` 时服务启动即进入 AI 模式 | 空（规则模式，无密钥开箱即跑） |
+| `INVOICE_WORKFLOW_BACKEND` | 工作流编排运行时 | `local`（可选 `langgraph`） |
+| `INVOICE_RAG_BACKEND` | RAG 编排运行时 | `local`（可选 `langgraph`） |
 
 ### 7.4 命令速查
 

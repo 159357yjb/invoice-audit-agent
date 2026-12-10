@@ -13,6 +13,16 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=7.0"]
+# LangGraph 版后端（rag.py 的 langgraph backend）。核心链路不依赖这些包，
+# 未安装时 INVOICE_RAG_BACKEND 只能取默认值 local。
+langgraph = [
+    "langchain-core>=0.3",
+    "langchain-text-splitters>=0.3",
+    "langgraph>=0.2",
+    # langchain-core 1.x 的 InMemoryVectorStore 用 numpy 算余弦相似度，
+    # 缺了它 similarity_search_with_score() 会直接抛 ImportError。
+    "numpy>=1.26",
+]
 
 [project.scripts]
 invoice-audit = "invoice_audit.cli:main"

@@ -54,6 +54,11 @@ python -m invoice_audit.cli --demo
 # 启动 Web 页面与全部 API，浏览器打开 http://127.0.0.1:8000
 python -m invoice_audit.cli --serve --port 8000
 
+# 可选：让完整审核工作流走 LangGraph（先安装可选依赖）
+pip install -e ".[langgraph]"
+$env:INVOICE_WORKFLOW_BACKEND = "langgraph"   # PowerShell
+python -m invoice_audit.cli --serve --port 8000
+
 # 可选：另开一个终端启动模拟业务系统，接收工作流回写
 python adapters/mock_business_system.py
 ```
@@ -161,6 +166,10 @@ python -m invoice_audit.cli --serve --port 8000
 - `POST /api/workflow/run` 返回 `run_id`、`status`、`verdict`、`trace`（逐节点状态与耗时）、`rag_hits`、`explanation`、`receipt`。
 - `status == "paused"` 表示停在人工复核节点；用 `POST /api/workflow/resume` 传 `approve` / `reject` 和意见继续，之后走 `callback` 回写。
 - 回写目标由 `INVOICE_BUSINESS_CALLBACK_URL` 指定；不配置时用内存 sink。`adapters/mock_business_system.py` 是一个用合成数据扮演业务系统的替身，接口形状见 [adapters/README.md](adapters/README.md)。
+
+工作流默认由自研 `WorkflowEngine` 执行，设置 `INVOICE_WORKFLOW_BACKEND=langgraph` 后改由 LangGraph `StateGraph` 执行同一份 JSON 流程和同一组节点函数。返回体中的 `engine` 和 `checkpoint` 可以直接确认本次是否真的走了 LangGraph；`local` 与 `langgraph` 对同一票据的结论、节点顺序必须一致，由测试固定。
+
+想按实际审核路径读代码，见 [代码阅读手册](docs/code-reading-guide.md)。
 
 ## 接真实业务系统
 

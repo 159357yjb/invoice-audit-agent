@@ -185,7 +185,8 @@
           });
           runState.value = json.data;
           flowStatus.value = '流程 ' + (json.data.status || '') + ' · ' +
-            (json.data.trace ? json.data.trace.length : 0) + ' 个节点 · run_id ' + (json.data.run_id || '');
+            (json.data.trace ? json.data.trace.length : 0) + ' 个节点 · 引擎 ' +
+            (json.data.engine || 'local') + ' · run_id ' + (json.data.run_id || '');
           ctx.emit('log', '工作流执行', flowId.value || '默认流程', json.data.status || 'ok');
           ctx.emit('toast', '流程执行完成：' + (json.data.status || ''));
         } catch (e) {
@@ -246,6 +247,11 @@
       '<span class="tag plain mono">{{ t.type }}</span><small>{{ t.summary }} · {{ t.duration_ms }} ms · {{ t.status }}</small></div></div>' +
       '<div v-else style="border:1px dashed var(--line);border-radius:7px;padding:18px;text-align:center;color:var(--muted);font-size:12px">' +
       '暂无流程实例轨迹<br><span style="font-size:11px">运行后将展示抽取 → 规则 → 判定 → RAG → 说明 → 分支 → 回写</span></div>' +
+      '<template v-if="runState">' +
+      '<div class="stat-line"><span>编排引擎</span><b class="mono">{{ runState.engine || "local" }}</b></div>' +
+      '<div class="stat-line" v-if="runState.checkpoint"><span>LangGraph 检查点</span>' +
+      '<b class="mono">thread {{ runState.checkpoint.thread_id }} · next {{ runState.checkpoint.next.length }}</b></div>' +
+      '</template>' +
       '<div class="clause" style="margin-top:12px" v-if="runState && runState.explanation"><b>审核说明</b><div style="margin-top:4px">{{ runState.explanation }}</div></div>' +
       '</div></div></div>'
   };
@@ -487,6 +493,8 @@
       '<div class="card"><div class="card-head"><h2>Python AI 服务</h2><span class="sub">REST 契约 v1</span></div>' +
       '<div class="card-body"><div class="stat-line"><span>状态</span><b>{{ health && health.ai ? health.ai.status : "—" }}</b></div>' +
       '<div class="stat-line"><span>推理模式</span><b class="mono">{{ health && health.ai ? health.ai.ai_mode : "—" }}</b></div>' +
+      '<div class="stat-line"><span>工作流引擎</span><b class="mono">{{ health && health.ai && health.ai.workflow ? health.ai.workflow.backend : "—" }}</b></div>' +
+      '<div class="stat-line"><span>RAG 编排</span><b class="mono">{{ health && health.ai && health.ai.rag ? (health.ai.rag.backend || "—") : "—" }}</b></div>' +
       '<div class="stat-line"><span>向量引擎</span><b class="mono">{{ health && health.ai && health.ai.rag ? health.ai.rag.embedder : "—" }}</b></div>' +
       '<div class="stat-line"><span>知识库切片</span><b>{{ health && health.ai && health.ai.rag ? health.ai.rag.chunks : 0 }}</b></div>' +
       '<div class="stat-line" v-for="(v,k) in (health && health.ai && health.ai.endpoints ? health.ai.endpoints : {})" :key="k">' +

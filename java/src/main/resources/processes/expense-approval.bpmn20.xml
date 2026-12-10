@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:activiti="http://activiti.org/bpmn"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             targetNamespace="http://example.com/invoice-audit">
+  <process id="expenseApproval" name="AI 报销审批流" isExecutable="true">
+    <startEvent id="start"/>
+    <sequenceFlow id="flowStart" sourceRef="start" targetRef="aiReview"/>
+
+    <serviceTask id="aiReview" name="AI 自动审核"
+                 activiti:class="com.example.audit.delegate.AiReviewDelegate"/>
+    <sequenceFlow id="flowToGateway" sourceRef="aiReview" targetRef="verdictGateway"/>
+
+    <exclusiveGateway id="verdictGateway" name="审核结论分支"/>
+    <sequenceFlow id="flowPass" sourceRef="verdictGateway" targetRef="recordPass">
+      <conditionExpression xsi:type="tFormalExpression">${auditVerdict == 'pass'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="flowReview" sourceRef="verdictGateway" targetRef="manualReview">
+      <conditionExpression xsi:type="tFormalExpression">${auditVerdict == 'review'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="flowReject" sourceRef="verdictGateway" targetRef="recordReject">
+      <conditionExpression xsi:type="tFormalExpression">${auditVerdict == 'reject'}</conditionExpression>
+    </sequenceFlow>
+
+    <serviceTask id="recordPass" name="记录自动通过"
+                 activiti:class="com.example.audit.delegate.RecordResultDelegate"/>
+    <sequenceFlow id="flowPassEnd" sourceRef="recordPass" targetRef="endApproved"/>
+
+    <userTask id="manualReview" name="人工审批" activiti:assignee="${reviewer}"/>
+    <sequenceFlow id="flowManualRecord" sourceRef="manualReview" targetRef="recordManual"/>
+    <serviceTask id="recordManual" name="记录人工结果"
+                 activiti:class="com.example.audit.delegate.RecordResultDelegate"/>
+    <sequenceFlow id="flowManualEnd" sourceRef="recordManual" targetRef="endApproved"/>
+
+    <serviceTask id="recordReject" name="记录驳回结果"
+                 activiti:class="com.example.audit.delegate.RecordResultDelegate"/>
+    <sequenceFlow id="flowRejectEnd" sourceRef="recordReject" targetRef="endRejected"/>
+
+    <endEvent id="endApproved"/>
+    <endEvent id="endRejected"/>
+  </process>
+</definitions>

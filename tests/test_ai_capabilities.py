@@ -23,7 +23,8 @@ from invoice_audit.rag import (  # noqa: E402
 )
 from invoice_audit.webapp import DemoHandler, DemoServer, read_samples  # noqa: E402
 from invoice_audit.workflow import (  # noqa: E402
-    InMemoryBusinessSink, WorkflowEngine, WorkflowError, list_definitions, load_definitions,
+    LANGGRAPH_WORKFLOW_AVAILABLE, InMemoryBusinessSink, WorkflowEngine,
+    WorkflowError, list_definitions, load_definitions,
 )
 
 
@@ -276,6 +277,42 @@ class WorkflowTests(unittest.TestCase):
             self.assertGreaterEqual(item.duration_ms, 0)
         self.assertEqual(state.context["explain_mode"], "template")
 
+    @unittest.skipUnless(LANGGRAPH_WORKFLOW_AVAILABLE, "LangGraph 可选依赖未安装")
+    def test_langgraph_matches_local_verdict_and_branches(self):
+        """同一票据在两种编排后端上必须得出相同结论和业务分支。"""
+        for name in ("normal.json", "stale_date.json", "duplicate.json"):
+            local = WorkflowEngine(self.definitions["expense-review"]).run(
+                {"raw_text": sample_text(name), "source": name}
+            )
+            graph = WorkflowEngine(
+                self.definitions["expense-review"], backend="langgraph"
+            ).run({"raw_text": sample_text(name), "source": name})
+            self.assertEqual(local.verdict, graph.verdict, name)
+            self.assertEqual(local.status, graph.status, name)
+            self.assertEqual(
+                [item.node for item in local.trace],
+                [item.node for item in graph.trace],
+                name,
+            )
+            self.assertEqual(graph.to_dict()["engine"], "langgraph")
+            self.assertTrue(graph.to_dict()["checkpoint"]["thread_id"])
+
+    @unittest.skipUnless(LANGGRAPH_WORKFLOW_AVAILABLE, "LangGraph 可选依赖未安装")
+    def test_langgraph_human_resume_writes_back_once(self):
+        sink = InMemoryBusinessSink()
+        engine = WorkflowEngine(
+            self.definitions["expense-review"], sink=sink, backend="langgraph"
+        )
+        state = engine.run({"raw_text": sample_text("stale_date.json")})
+        self.assertEqual(state.status, "paused")
+        self.assertEqual(len(sink.records), 0)
+        resumed = engine.resume(state.run_id, "approve", "已核实")
+        self.assertEqual(resumed.status, "completed")
+        self.assertEqual(resumed.verdict, "pass")
+        self.assertEqual(len(sink.records), 1)
+        with self.assertRaises(WorkflowError):
+            engine.resume(state.run_id, "approve")
+
 
 class AiApiTests(unittest.TestCase):
     @classmethod
@@ -310,6 +347,8 @@ class AiApiTests(unittest.TestCase):
         self.assertIn("workflow", body["capabilities"])
         self.assertEqual(body["ai_mode"], "rules")
         self.assertGreater(body["rag"]["chunks"], 0)
+        self.assertEqual(body["workflow"]["backend"], "local")
+        self.assertEqual(body["rag"]["embedder"], "local-hash")
         self.assertEqual(headers.get("Access-Control-Allow-Origin"), "*")
 
     def test_workflows_endpoint(self):

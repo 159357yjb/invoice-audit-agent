@@ -137,10 +137,21 @@ class DemoServer(ThreadingHTTPServer):
         """
         self.use_llm = bool(use_llm)
         self.agent = AuditAgent(use_llm=self.use_llm)
+        # 工作流按需建自己的 agent / RAG，避免每个流程重复建索引；
+        # 单票审计仍使用上面的共享 agent。
+        self.workflow_backend = (
+            os.getenv("INVOICE_WORKFLOW_BACKEND", "local").strip().lower()
+        )
+        self.rag_backend = (
+            os.getenv("INVOICE_RAG_BACKEND", "local").strip().lower()
+        )
         self.rag = RAGEngine(use_llm=self.use_llm)
         sink = build_business_sink()
         self.workflows: Dict[str, WorkflowEngine] = {
-            key: WorkflowEngine(definition, rag=self.rag, sink=sink, use_llm=self.use_llm)
+            key: WorkflowEngine(
+                definition, sink=sink, use_llm=self.use_llm,
+                backend=self.workflow_backend, lazy=True,
+            )
             for key, definition in load_definitions().items()
         }
 
@@ -211,11 +222,17 @@ class DemoHandler(BaseHTTPRequestHandler):
         rag_chunks 显示索引片段数，business_sink 显示回写目标。
         这几个字段是判断「是否真的在跑模型」的依据，不要只看配置。
         """
+        workflow_engine = (
+            next(iter(self.server.workflows.values())).engine_name
+            if self.server.workflows else "none"
+        )
         return {
             "use_llm": self.server.use_llm,  # type: ignore[attr-defined]
             "ai_mode": "llm" if self.server.use_llm else "rules",  # type: ignore[attr-defined]
             "rag_embedder": self.server.rag.mode,  # type: ignore[attr-defined]
             "rag_chunks": self.server.rag.chunk_count(),  # type: ignore[attr-defined]
+            "rag_backend": self.server.rag.backend,  # type: ignore[attr-defined]
+            "workflow_backend": workflow_engine,
             "business_sink": (
                 next(iter(self.server.workflows.values())).sink.name  # type: ignore[attr-defined]
                 if self.server.workflows else "none"  # type: ignore[attr-defined]
@@ -249,7 +266,12 @@ class DemoHandler(BaseHTTPRequestHandler):
                 "cors": self._cors_allow_origin() != "",
                 "capabilities": ["rules", "rag", "workflow", "llm-optional"],
                 "ai_mode": info["ai_mode"],
-                "rag": {"embedder": info["rag_embedder"], "chunks": info["rag_chunks"]},
+                "rag": {
+                    "embedder": info["rag_embedder"],
+                    "chunks": info["rag_chunks"],
+                    "backend": info["rag_backend"],
+                },
+                "workflow": {"backend": info["workflow_backend"]},
                 "endpoints": ENDPOINTS,
             })
         elif path == "/api/mode":

@@ -53,6 +53,7 @@
   "capabilities": ["rules", "rag", "workflow", "llm-optional"],
   "ai_mode": "rules",
   "rag": {"embedder": "local-hash", "chunks": 21},
+  "workflow": {"backend": "local"},
   "endpoints": {
     "health": "GET /api/health",
     "samples": "GET /api/samples",
@@ -188,6 +189,8 @@
 `run` 的响应含 `run_id`、`status`（`completed` / `paused`）、`verdict`、`trace`（逐节点的 label、type、status、duration_ms、summary、detail）、`rag_hits`、`explanation` 和 `receipt`。`status == "paused"` 表示停在人工复核节点，用 `resume` 继续。
 
 流程定义放在 `data/workflows/*.json`，节点类型有 `extract`、`rules`、`decide`、`rag`、`explain`、`condition`、`human_review`、`callback`。新增节点类型只需在 `WorkflowEngine.handlers` 注册一个处理函数。
+
+工作流返回体新增两个可观测字段：`engine` 取 `local` / `langgraph`，`checkpoint` 在 LangGraph 模式下返回 `{"thread_id": "...", "next": [...]}`。环境变量 `INVOICE_WORKFLOW_BACKEND=langgraph` 只替换编排运行时，不改变 JSON 流程、规则结论或回写契约。
 
 ### `GET` / `POST /api/mode`
 

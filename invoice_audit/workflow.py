@@ -1,5 +1,14 @@
 """可配置工作流编排：把固定流水线铺开成可执行、可暂停、可追溯的节点链。
 
+【两种编排后端，同一套节点实现】
+    local      默认，本文件的 _execute() 按 JSON 的 next / branches 顺序执行。
+    langgraph  设置 INVOICE_WORKFLOW_BACKEND=langgraph 后启用，由 LangGraph
+               StateGraph 负责节点、条件边和人工中断；节点仍调用本文件同一组
+               _h_xxx()，所以规则、RAG 和回写行为不会出现第二套实现。
+    LangGraph 版额外返回 checkpoint 信息，可验证流程确实由 Checkpointer
+    持久化。人工复核仍通过 /api/workflow/resume 恢复。没装可选依赖时，
+    服务会在启动阶段明确报错，不会静默假装已走 LangGraph。
+
 【和 agent.py 的区别】
     agent.py 是一次性跑完的 4 步流水线（抽取→规则→制度→结论）。
     本文件把同样的能力拆成 8 种节点，由 data/workflows/*.json 决定
@@ -60,6 +69,15 @@ from .agent import AuditAgent
 from .extractor import ExtractorUnavailable, RegexExtractor
 from .models import AuditReport, Verdict
 from .rag import EmbeddingUnavailable, RAGEngine, chat_completion
+
+try:
+    from langgraph.checkpoint.memory import InMemorySaver
+    from langgraph.graph import END, START, StateGraph
+    from langgraph.types import Command, interrupt
+
+    LANGGRAPH_WORKFLOW_AVAILABLE = True
+except ImportError:  # pragma: no cover - 取决于可选依赖是否安装
+    LANGGRAPH_WORKFLOW_AVAILABLE = False
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW_DIR = ROOT / "data" / "workflows"
@@ -179,13 +197,15 @@ class RunState:
 
     def to_dict(self) -> Dict[str, Any]:
         context = self.context
-        return {
+        result = {
             "run_id": self.run_id,
             "workflow_id": self.workflow_id,
             "status": self.status,
             "verdict": self.verdict,
             "current_node": self.current_node,
             "resume_token": self.resume_token,
+            "engine": "local",
+            "checkpoint": None,
             "trace": [item.to_dict() for item in self.trace],
             "explanation": context.get("explanation", ""),
             "explain_mode": context.get("explain_mode", ""),
@@ -193,6 +213,8 @@ class RunState:
             "report": context.get("report"),
             "receipt": context.get("receipt"),
         }
+        result.update(context.get("runtime", {}))
+        return result
 
 
 def load_definitions(directory: Path = WORKFLOW_DIR) -> Dict[str, Dict[str, Any]]:
@@ -214,6 +236,8 @@ def list_definitions(directory: Path = WORKFLOW_DIR) -> List[Dict[str, Any]]:
 class WorkflowEngine:
     """按 JSON 定义逐节点执行，记录轨迹，并在人工复核节点暂停。"""
 
+    engine_name = "local"
+
     def __init__(
         self,
         definition: Dict[str, Any],
@@ -221,11 +245,26 @@ class WorkflowEngine:
         rag: Optional[RAGEngine] = None,
         sink: Optional[BusinessSink] = None,
         use_llm: bool = False,
+        backend: Optional[str] = None,
+        lazy: bool = False,
     ) -> None:
         self.definition = definition
         self.use_llm = use_llm
-        self.agent = agent or AuditAgent(use_llm=use_llm)
-        self.rag = rag or RAGEngine(use_llm=use_llm)
+        self.backend = (
+            backend or os.getenv("INVOICE_WORKFLOW_BACKEND", "local")
+        ).strip().lower()
+        if self.backend not in ("local", "langgraph"):
+            raise WorkflowError(
+                "INVOICE_WORKFLOW_BACKEND 只支持 local / langgraph，收到 %r" % self.backend
+            )
+        if self.backend == "langgraph" and not LANGGRAPH_WORKFLOW_AVAILABLE:
+            raise WorkflowError(
+                'LangGraph 工作流后端需要可选依赖：pip install -e ".[langgraph]"'
+            )
+        self.agent = agent
+        self.rag = rag
+        if not lazy:
+            self._ensure_capabilities()
         self.sink = sink or build_business_sink()
         # 流程实例只放内存：重启后 runs 清空，暂停中的人工复核也会丢失。
         self.runs: Dict[str, RunState] = {}
@@ -243,14 +282,26 @@ class WorkflowEngine:
             "human_review": self._h_human,
             "callback": self._h_callback,
         }
+        self._compiled_graph: Any = None
+        self.engine_name = self.backend
+
+    def _ensure_capabilities(self) -> None:
+        """只在流程真正执行时创建抽取器与 RAG 索引。"""
+        if self.agent is None:
+            self.agent = AuditAgent(use_llm=self.use_llm)
+        if self.rag is None:
+            self.rag = RAGEngine(use_llm=self.use_llm)
 
     def run(self, payload: Dict[str, Any]) -> RunState:
+        self._ensure_capabilities()
         state = RunState(
             run_id=uuid.uuid4().hex[:12],
             workflow_id=self.definition["id"],
-            context={"payload": payload},
+            context={"payload": payload, "runtime": {"engine": self.backend}},
         )
         self.runs[state.run_id] = state
+        if self.backend == "langgraph":
+            return self._run_langgraph(state)
         self._execute(state, self.definition["entry"])
         return state
 
@@ -268,6 +319,8 @@ class WorkflowEngine:
             raise WorkflowError("流程不存在或不在等待复核状态")
         if decision not in ("approve", "reject"):
             raise WorkflowError("decision 只能是 approve 或 reject")
+        if self.backend == "langgraph":
+            return self._resume_langgraph(state, decision, note)
         state.trace.append(Trace(
             node=state.current_node, type="human_review", label="人工复核",
             status="resumed", duration_ms=0,
@@ -339,7 +392,155 @@ class WorkflowEngine:
             node_id = result.get("next") or node.get("next") or ""
         state.status = "completed"
 
+    def _build_langgraph(self) -> Any:
+        """把 JSON 流程编译成 LangGraph，节点仍委托给 _h_xxx()。
+
+        JSON 是业务流程图，LangGraph 是运行时。两者职责分开后，流程定义
+        仍然可以直接阅读和修改；LangGraph 只负责条件边、检查点和中断恢复。
+        """
+        builder = StateGraph(dict)
+
+        for node_id, node in self.definition["nodes"].items():
+            builder.add_node(node_id, self._lg_node(node_id, node))
+
+        builder.add_edge(START, self.definition["entry"])
+        for node_id, node in self.definition["nodes"].items():
+            if node["type"] == "condition":
+                builder.add_conditional_edges(
+                    node_id,
+                    self._lg_route(node),
+                    self._lg_branch_targets(node),
+                )
+            elif node.get("next"):
+                builder.add_edge(node_id, node["next"])
+            else:
+                builder.add_edge(node_id, END)
+
+        return builder.compile(checkpointer=InMemorySaver())
+
+    def _lg_node(self, node_id: str, node: Dict[str, Any]) -> Callable[[Dict[str, Any]], Any]:
+        def execute(graph_state: Dict[str, Any]) -> Any:
+            state: RunState = self.runs[graph_state["run_id"]]
+            if node["type"] == "human_review":
+                decision = interrupt({
+                    "run_id": state.run_id,
+                    "node": node_id,
+                    "verdict": state.verdict,
+                    "question": "等待人工复核：approve / reject",
+                })
+                return self._lg_resume_human(state, node_id, decision)
+
+            started = time.perf_counter()
+            result = self.handlers[node["type"]](state, node, "")
+            elapsed = int(round((time.perf_counter() - started) * 1000))
+            state.trace.append(Trace(
+                node=node_id, type=node["type"], label=node.get("label", node_id),
+                status="done", duration_ms=elapsed, summary=result.get("summary", ""),
+                detail=result.get("detail", {}),
+            ))
+            return self._lg_result(state)
+        return execute
+
+    @staticmethod
+    def _lg_route(node: Dict[str, Any]) -> Callable[[Dict[str, Any]], str]:
+        def route(graph_state: Dict[str, Any]) -> str:
+            verdict = graph_state.get("verdict", "")
+            branches = node.get("branches", {})
+            return branches.get(verdict) or branches.get("default") or node.get("next") or END
+        return route
+
+    @staticmethod
+    def _lg_branch_targets(node: Dict[str, Any]) -> Dict[str, str]:
+        branches = dict(node.get("branches", {}))
+        # LangGraph 的 path_map 键对应 route 返回值。这里按 verdict
+        # 映射到目标节点，不能直接把目标节点名当成键。
+        targets: Dict[str, str] = {}
+        for verdict, target in branches.items():
+            targets[verdict] = target
+            targets[target] = target
+        if node.get("next"):
+            targets[node["next"]] = node["next"]
+        targets["default"] = node.get("next", END)
+        return targets
+
+    @staticmethod
+    def _lg_result(state: RunState) -> Dict[str, Any]:
+        return {
+            "run_id": state.run_id,
+            "verdict": state.verdict,
+            "status": state.status,
+        }
+
+    def _lg_resume_human(self, state: RunState, node_id: str, decision: Any) -> Dict[str, Any]:
+        if isinstance(decision, dict):
+            choice = str(decision.get("decision", ""))
+            note = str(decision.get("note", "") or "")
+        else:
+            choice, note = str(decision), ""
+        if choice not in ("approve", "reject"):
+            raise WorkflowError("decision 只能是 approve 或 reject")
+        state.trace.append(Trace(
+            node=node_id, type="human_review", label="人工复核",
+            status="resumed", duration_ms=0,
+            summary="审批意见：%s%s" % (choice, " · " + note if note else ""),
+            detail={"decision": choice, "note": note},
+        ))
+        state.verdict = "reject" if choice == "reject" else "pass"
+        state.context["verdict"] = state.verdict
+        report = state.context.get("report")
+        if isinstance(report, dict):
+            report["verdict"] = state.verdict
+            report["summary"] = "人工复核后结论：%s。%s" % (
+                "通过" if choice == "approve" else "拒绝报销", report.get("summary", ""),
+            )
+        state.current_node = ""
+        state.resume_token = ""
+        state.status = "running"
+        return self._lg_result(state)
+
+    def _run_langgraph(self, state: RunState) -> RunState:
+        graph = self._compiled_graph or self._build_langgraph()
+        self._compiled_graph = graph
+        config = {"configurable": {"thread_id": state.run_id}}
+        graph.invoke({
+            "run_id": state.run_id,
+            "payload": state.context["payload"],
+        }, config)
+        snapshot = graph.get_state(config)
+        state.context["runtime"]["checkpoint"] = {
+            "thread_id": state.run_id,
+            "next": list(snapshot.next),
+        }
+        if snapshot.next:
+            state.status = "paused"
+            state.current_node = "human"
+            state.resume_token = state.run_id
+            state.trace.append(Trace(
+                node="human", type="human_review", label="人工复核",
+                status="paused", duration_ms=0,
+                summary="LangGraph 已中断，等待人工复核",
+                detail={"resume_with": "approve / reject"},
+            ))
+        elif not snapshot.next:
+            state.status = "completed"
+        return state
+
+    def _resume_langgraph(self, state: RunState, decision: str, note: str) -> RunState:
+        graph = self._compiled_graph or self._build_langgraph()
+        self._compiled_graph = graph
+        config = {"configurable": {"thread_id": state.run_id}}
+        graph.invoke(Command(resume={"decision": decision, "note": note}), config)
+        snapshot = graph.get_state(config)
+        state.status = "completed" if not snapshot.next else "running"
+        state.context["runtime"]["checkpoint"] = {
+            "thread_id": state.run_id,
+            "next": list(snapshot.next),
+        }
+        return state
+
     def _h_extract(self, state: RunState, node: Dict[str, Any], note: str) -> Dict[str, Any]:
+        self._ensure_capabilities()
+        assert self.agent is not None
         payload = state.context["payload"]
         try:
             invoice = self.agent.extractor.extract(payload)
@@ -354,6 +555,8 @@ class WorkflowEngine:
         }
 
     def _h_rules(self, state: RunState, node: Dict[str, Any], note: str) -> Dict[str, Any]:
+        self._ensure_capabilities()
+        assert self.agent is not None
         invoice = state.context["invoice"]
         checks = self.agent.engine.run(invoice)
         state.context["check_objects"] = checks
@@ -365,6 +568,8 @@ class WorkflowEngine:
         }
 
     def _h_decide(self, state: RunState, node: Dict[str, Any], note: str) -> Dict[str, Any]:
+        self._ensure_capabilities()
+        assert self.agent is not None
         checks = state.context["checks"]
         blocked = [item for item in checks if not item["passed"] and item["severity"] == "block"]
         warned = [item for item in checks if not item["passed"] and item["severity"] == "warn"]
@@ -388,6 +593,8 @@ class WorkflowEngine:
         return {"summary": "结论判定为 %s" % label.upper(), "detail": {"verdict": verdict}}
 
     def _h_rag(self, state: RunState, node: Dict[str, Any], note: str) -> Dict[str, Any]:
+        self._ensure_capabilities()
+        assert self.rag is not None
         invoice = state.context["invoice_dict"]
         failed = [item["title"] for item in state.context["checks"] if not item["passed"]]
         ref_titles = [ref.get("title", "") for ref in state.context.get("policy_refs", [])]

@@ -8,6 +8,11 @@ spring:
     name: invoice-audit-gateway
   jackson:
     default-property-inclusion: non_null
+  datasource:
+    url: ${ACTIVITY_DB_URL:jdbc:mysql://127.0.0.1:3306/invoice_audit?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=utf8}
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
 
 gateway:
   ai:
