@@ -35,6 +35,18 @@ public class AiReviewDelegate implements JavaDelegate {
         request.put("invoice_id", String.valueOf(execution.getVariable("billId")));
         request.put("source", "activiti");
 
+        // 手工录入单据：Controller 已从 invoice_bill 读出权威字段存入流程变量，
+        // 这里转发给 Python。RegexExtractor 用顶层非 raw_text 字段覆盖正则结果，
+        // 避免 7 位票号等被误判为"必填字段缺失"。粘贴文本送审的单据没有这些变量。
+        String[] structuredKeys = {"code", "number", "issue_date", "seller", "seller_tax_id",
+                "buyer", "buyer_tax_id", "category", "amount", "tax", "total"};
+        for (String key : structuredKeys) {
+            Object v = execution.getVariable(key);
+            if (v != null && !"".equals(String.valueOf(v))) {
+                request.put(key, v);
+            }
+        }
+
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);

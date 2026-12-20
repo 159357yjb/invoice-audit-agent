@@ -39,6 +39,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -46,7 +48,7 @@ from urllib.parse import urlparse
 
 from . import __version__
 from .agent import AuditAgent
-from .rag import RAGEngine
+from .rag import RAGEngine, default_doc_dir
 from .workflow import (
     WorkflowEngine,
     WorkflowError,
@@ -57,6 +59,7 @@ from .workflow import (
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
+VUE_DIR = WEB_DIR / "vue"  # 唯一对外页面：新版控制台（已移除演示假数据）
 SAMPLE_DIR = ROOT / "data" / "samples"
 
 CONTRACT_VERSION = "v1"
@@ -83,6 +86,11 @@ ENDPOINTS = {
     "workflow_resume": "POST /api/workflow/resume",
     "workflow_status": "GET /api/workflow/runs/{run_id}",
     "rag_ask": "POST /api/rag/ask",
+    "docs": "GET /api/docs",
+    "doc_detail": "GET /api/docs/{name}",
+    "doc_save": "POST /api/docs",
+    "doc_delete": "POST /api/docs/delete",
+    "doc_rebuild": "POST /api/docs/rebuild",
 }
 
 
@@ -115,6 +123,85 @@ def read_backend_invoices() -> List[Dict[str, Any]]:
         }
         for index, item in enumerate(read_samples(), 1)
     ]
+
+
+# ---------------------------------------------------------------------------
+# 制度文档管理（RAG 语料的增删改查）
+# ---------------------------------------------------------------------------
+
+# 文件名白名单：中文 / 字母 / 数字 / 下划线 / 连字符，必须以 .md 结尾。
+# 显式排除路径分隔符与 ".."，杜绝通过文件名越出制度目录（路径穿越）。
+DOC_NAME_RE = re.compile(r"^[\w\u4e00-\u9fa5\-]+\.md$")
+
+
+def safe_doc_name(raw: str) -> Optional[str]:
+    """校验并规范化制度文档名；非法名返回 None。
+
+    允许不带 .md 后缀传入（自动补齐），但任何包含路径分隔符、
+    点号开头、.. 等形式一律拒绝，文档只能落在制度目录一层内。
+    """
+    name = str(raw or "").strip()
+    if not name:
+        return None
+    if not name.endswith(".md"):
+        name += ".md"
+    if not DOC_NAME_RE.match(name) or name.startswith("."):
+        return None
+    return name
+
+
+def list_docs() -> List[Dict[str, Any]]:
+    """列出制度目录下全部 .md 文档及其大小与修改时间。"""
+    doc_dir = default_doc_dir()
+    items = []
+    for path in sorted(doc_dir.glob("*.md")):
+        stat = path.stat()
+        items.append({
+            "name": path.name,
+            "title": path.stem,
+            "size": stat.st_size,
+            "updated": time.strftime("%Y-%m-%d %H:%M", time.localtime(stat.st_mtime)),
+        })
+    return items
+
+
+def read_doc(name: str) -> Optional[str]:
+    """读取单个制度文档全文；文件不存在返回 None。"""
+    safe = safe_doc_name(name)
+    if not safe:
+        return None
+    path = default_doc_dir() / safe
+    if not path.is_file():
+        return None
+    return path.read_text(encoding="utf-8")
+
+
+def write_doc(name: str, content: str) -> Path:
+    """写入（新建或覆盖）制度文档，返回落盘路径。
+
+    调用方负责随后触发 rebuild_indexes() 让向量索引与磁盘保持一致。
+    """
+    safe = safe_doc_name(name)
+    if not safe:
+        raise ValueError("文档名只允许中文、字母、数字、下划线、连字符，且以 .md 结尾")
+    if not str(content or "").strip():
+        raise ValueError("文档内容不能为空")
+    path = default_doc_dir() / safe
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(str(content), encoding="utf-8")
+    return path
+
+
+def delete_doc(name: str) -> str:
+    """删除制度文档，返回规范化后的文档名；文件不存在抛 FileNotFoundError。"""
+    safe = safe_doc_name(name)
+    if not safe:
+        raise ValueError("非法文档名")
+    path = default_doc_dir() / safe
+    if not path.is_file():
+        raise FileNotFoundError(safe)
+    path.unlink()
+    return safe
 
 
 class DemoServer(ThreadingHTTPServer):
@@ -162,6 +249,22 @@ class DemoServer(ThreadingHTTPServer):
                 return engine, state
         return None, None
 
+    def rebuild_indexes(self) -> int:
+        """制度文档增删改后原地重建向量索引，**不**重建流程引擎。
+
+        与 rebuild() 的区别：查重指纹、流程实例、暂停状态全部保留，
+        只把共享 RAG 与各流程引擎已实例化的 RAG 重新读盘建索引。
+        lazy 模式下还没跑过的引擎 rag 为 None，首次运行时自然会加载最新文档。
+        走 RAGEngine.rebuild()：远程向量化不可用时自动回退本地哈希，
+        知识库不会因为 embedding 服务抖动而变空。
+        返回重建后的切片数。
+        """
+        self.rag.rebuild()
+        for engine in self.workflows.values():
+            if engine.rag is not None:
+                engine.rag.rebuild()
+        return self.rag.chunk_count()
+
 
 class DemoHandler(BaseHTTPRequestHandler):
     server_version = "InvoiceAuditDemo/" + __version__
@@ -208,6 +311,38 @@ class DemoHandler(BaseHTTPRequestHandler):
             return
         self._send(200, path.read_bytes(), content_type)
 
+    def _serve_vue_static(self, path: str) -> bool:
+        """从 web/vue/ 提供新版控制台静态资源；非静态路径返回 False。"""
+        allowed = ("/app.js", "/style.css", "/vue.html")
+        if path not in allowed and not path.startswith("/vendor/"):
+            return False
+        mime_map = {
+            ".js": "application/javascript; charset=utf-8",
+            ".css": "text/css; charset=utf-8",
+            ".html": "text/html; charset=utf-8",
+            ".json": "application/json; charset=utf-8",
+            ".svg": "image/svg+xml",
+            ".png": "image/png",
+        }
+        try:
+            root = VUE_DIR.resolve()
+            target = (VUE_DIR / path.lstrip("/")).resolve()
+            if root != target and root not in target.parents:
+                self._json({"error": "forbidden"}, 403)
+                return True
+        except (OSError, RuntimeError):
+            self._json({"error": "bad path"}, 400)
+            return True
+        if not target.is_file():
+            self._json({"error": "not found"}, 404)
+            return True
+        self._send(
+            200,
+            target.read_bytes(),
+            mime_map.get(target.suffix.lower(), "application/octet-stream"),
+        )
+        return True
+
     def _read_json(self) -> Any:
         length = int(self.headers.get("Content-Length", 0) or 0)
         try:
@@ -252,9 +387,11 @@ class DemoHandler(BaseHTTPRequestHandler):
         """
         path = urlparse(self.path).path
         if path in ("/", "/index.html"):
-            self._file(WEB_DIR / "index.html", "text/html; charset=utf-8")
+            self._file(VUE_DIR / "index.html", "text/html; charset=utf-8")
         elif path == "/favicon.ico":
             self._send(204, b"", "image/x-icon")
+        elif self._serve_vue_static(path):
+            return
         elif path == "/api/health":
             info = self._mode_info()
             self._json({
@@ -282,6 +419,15 @@ class DemoHandler(BaseHTTPRequestHandler):
             self._json({"invoices": read_backend_invoices()})
         elif path == "/api/workflows":
             self._json({"workflows": list_definitions()})
+        elif path == "/api/docs":
+            self._json({"docs": list_docs(), "dir": str(default_doc_dir())})
+        elif path.startswith("/api/docs/"):
+            name = path[len("/api/docs/"):]
+            content = read_doc(name)
+            if content is None:
+                self._json({"error": "doc not found"}, 404)
+            else:
+                self._json({"name": safe_doc_name(name), "content": content})
         elif path.startswith("/api/workflow/runs/"):
             run_id = path.rsplit("/", 1)[-1]
             _, state = self.server.find_run(run_id)  # type: ignore[attr-defined]
@@ -326,6 +472,56 @@ class DemoHandler(BaseHTTPRequestHandler):
                 use_llm=bool(payload.get("use_llm", self.server.use_llm)),  # type: ignore[attr-defined]
             )
             self._json(answer)
+            return
+
+        if path == "/api/docs/rebuild":
+            try:
+                chunks = self.server.rebuild_indexes()  # type: ignore[attr-defined]
+            except Exception as exc:  # embedding 服务抖动等情况
+                self._json({"error": "重建索引失败：%s" % exc}, 502)
+                return
+            self._json({"status": "ok", "chunks": chunks})
+            return
+
+        if path == "/api/docs/delete":
+            payload = self._read_json()
+            if not isinstance(payload, dict):
+                self._json({"error": "JSON body must be an object"}, 400)
+                return
+            try:
+                name = delete_doc(str(payload.get("name", "")))
+            except ValueError as exc:
+                self._json({"error": str(exc)}, 400)
+                return
+            except FileNotFoundError:
+                self._json({"error": "doc not found"}, 404)
+                return
+            try:
+                chunks = self.server.rebuild_indexes()  # type: ignore[attr-defined]
+            except Exception:
+                chunks = None
+            self._json({"status": "deleted", "name": name, "chunks": chunks})
+            return
+
+        if path == "/api/docs":
+            payload = self._read_json()
+            if not isinstance(payload, dict):
+                self._json({"error": "JSON body must be an object"}, 400)
+                return
+            try:
+                saved = write_doc(str(payload.get("name", "")), str(payload.get("content", "")))
+            except ValueError as exc:
+                self._json({"error": str(exc)}, 400)
+                return
+            try:
+                chunks = self.server.rebuild_indexes()  # type: ignore[attr-defined]
+            except Exception:
+                chunks = None
+            self._json({
+                "status": "saved",
+                "name": saved.name,
+                "chunks": chunks,
+            })
             return
 
         if path == "/api/workflow/run":

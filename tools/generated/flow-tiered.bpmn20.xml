@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:activiti="http://activiti.org/bpmn"
+             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+             xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+             xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+             targetNamespace="http://example.com/invoice-audit">
+  <process id="expenseApproval" name="AI 报销审批流（分级路由）" isExecutable="true">
+    <startEvent id="start" name="开始"/>
+    <sequenceFlow id="flowStart" sourceRef="start" targetRef="aiReview"/>
+    <serviceTask id="aiReview" name="AI 自动审核" activiti:class="com.example.audit.delegate.AiReviewDelegate"/>
+    <sequenceFlow id="flowAiToGateway" sourceRef="aiReview" targetRef="auditGateway"/>
+    <exclusiveGateway id="auditGateway" name="审核结论分支" default="flowAuditFallback"/>
+    <sequenceFlow id="flowAuditPass" sourceRef="auditGateway" targetRef="recordPass" name="AI通过"><conditionExpression xsi:type="tFormalExpression">${auditVerdict == 'pass'}</conditionExpression></sequenceFlow>
+    <sequenceFlow id="flowAuditReview" sourceRef="auditGateway" targetRef="manualReview" name="转人工"><conditionExpression xsi:type="tFormalExpression">${auditVerdict == 'review'}</conditionExpression></sequenceFlow>
+    <sequenceFlow id="flowAuditReject" sourceRef="auditGateway" targetRef="recordReject" name="AI驳回"><conditionExpression xsi:type="tFormalExpression">${auditVerdict == 'reject'}</conditionExpression></sequenceFlow>
+    <sequenceFlow id="flowAuditFallback" sourceRef="auditGateway" targetRef="manualReview" name="兜底转人工"/>
+    <userTask id="manualReview" name="人工终审" activiti:assignee="reviewer"/>
+    <sequenceFlow id="flowManualToGateway" sourceRef="manualReview" targetRef="humanGateway"/>
+    <exclusiveGateway id="humanGateway" name="人工结论分支" default="flowHumanReject"/>
+    <sequenceFlow id="flowHumanApprove" sourceRef="humanGateway" targetRef="recordPass" name="人工通过"><conditionExpression xsi:type="tFormalExpression">${decision == 'approve'}</conditionExpression></sequenceFlow>
+    <sequenceFlow id="flowHumanReject" sourceRef="humanGateway" targetRef="recordReject" name="人工驳回"/>
+    <serviceTask id="recordPass" name="记录结果-通过" activiti:class="com.example.audit.delegate.RecordResultDelegate"/>
+    <sequenceFlow id="flowPassEnd" sourceRef="recordPass" targetRef="endApproved"/>
+    <serviceTask id="recordReject" name="记录结果-驳回" activiti:class="com.example.audit.delegate.RecordResultDelegate"/>
+    <sequenceFlow id="flowRejectEnd" sourceRef="recordReject" targetRef="endRejected"/>
+    <endEvent id="endApproved" name="通过结束"/>
+    <endEvent id="endRejected" name="驳回结束"/>
+</process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_expenseApproval">
+    <bpmndi:BPMNPlane bpmnElement="expenseApproval" id="BPMNPlane_expenseApproval">
+    <bpmndi:BPMNShape id="shape_start" bpmnElement="start"><dc:Bounds x="60" y="180" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_aiReview" bpmnElement="aiReview"><dc:Bounds x="150" y="166" width="110" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_auditGateway" bpmnElement="auditGateway" isMarkerVisible="true"><dc:Bounds x="320" y="173" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_manualReview" bpmnElement="manualReview"><dc:Bounds x="430" y="166" width="110" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_humanGateway" bpmnElement="humanGateway" isMarkerVisible="true"><dc:Bounds x="590" y="173" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_recordPass" bpmnElement="recordPass"><dc:Bounds x="700" y="80" width="110" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_recordReject" bpmnElement="recordReject"><dc:Bounds x="700" y="290" width="110" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_endApproved" bpmnElement="endApproved"><dc:Bounds x="870" y="92" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_endRejected" bpmnElement="endRejected"><dc:Bounds x="870" y="304" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="edge_flowStart" bpmnElement="flowStart">
+      <di:waypoint x="96" y="198"/>
+      <di:waypoint x="150" y="198"/>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="edge_flowAiToGateway" bpmnElement="flowAiToGateway">
+      <di:waypoint x="260" y="198"/>
+      <di:waypoint x="320" y="198"/>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="edge_flowAuditPass" bpmnElement="flowAuditPass">
+      <di:waypoint x="370" y="173"/>
+      <di:waypoint x="390" y="173"/>
+      <di:waypoint x="390" y="112"/>
+      <di:waypoint x="700" y="112"/>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="edge_flowAuditReview" bpmnElement="flowAuditReview">
+      <di:waypoint x="370" y="198"/>
+      <di:waypoint x="430" y="198"/>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="edge_flowAuditReject" bpmnElement="flowAuditReject">
+      <di:waypoint x="370" y="223"/>
+      <di:waypoint x="390" y="223"/>
+      <di:waypoint x="390" y="322"/>
+      <di:waypoint x="700" y="322"/>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="edge_flowAuditFallback" bpmnElement="flowAuditFallback">
+      <di:waypoint x="345" y="223"/>
+      <di:waypoint x="345" y="252"/>
+      <di:waypoint x="485" y="252"/>
+      <di:waypoint x="485" y="230"/>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="edge_flowManualToGateway" bpmnElement="flowManualToGateway">
+      <di:waypoint x="540" y="198"/>
+      <di:waypoint x="590" y="198"/>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="edge_flowHumanApprove" bpmnElement="flowHumanApprove">
+      <di:waypoint x="640" y="173"/>
+      <di:waypoint x="660" y="173"/>
+      <di:waypoint x="660" y="112"/>
+      <di:waypoint x="700" y="112"/>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="edge_flowHumanReject" bpmnElement="flowHumanReject">
+      <di:waypoint x="640" y="223"/>
+      <di:waypoint x="660" y="223"/>
+      <di:waypoint x="660" y="322"/>
+      <di:waypoint x="700" y="322"/>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="edge_flowPassEnd" bpmnElement="flowPassEnd">
+      <di:waypoint x="810" y="112"/>
+      <di:waypoint x="870" y="110"/>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="edge_flowRejectEnd" bpmnElement="flowRejectEnd">
+      <di:waypoint x="810" y="322"/>
+      <di:waypoint x="870" y="322"/>
+    </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>

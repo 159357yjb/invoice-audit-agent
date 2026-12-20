@@ -59,8 +59,6 @@ pip install -e ".[langgraph]"
 $env:INVOICE_WORKFLOW_BACKEND = "langgraph"   # PowerShell
 python -m invoice_audit.cli --serve --port 8000
 
-# 可选：另开一个终端启动模拟业务系统，接收工作流回写
-python adapters/mock_business_system.py
 ```
 
 运行测试：
@@ -79,8 +77,8 @@ python -m unittest discover -s tests -v
 Java 网关 :8080     Spring Boot 2.5.14 / Java 8
    ↓ RestTemplate + X-Request-Id + 超时降级
 Python AI 服务 :8000  规则 / RAG / 工作流 / LLM
-   ↓（可选）
-模拟业务系统 :8100  接收结论回写
+   ↓（可选，配 INVOICE_BUSINESS_CALLBACK_URL）
+业务系统接收接口  接收结论回写（内存 sink 为默认）
 ```
 
 需要 Python 3.9+、JDK 8+、Maven 3.3+。首次构建 Maven 会下载 `spring-boot-maven-plugin` 及其依赖，之后依赖已缓存、构建很快。**重新打包前先停掉正在运行的 Java 进程**（Windows 会锁住 jar，导致 repackage 失败）。
@@ -92,9 +90,6 @@ python -m invoice_audit.cli --serve --port 8000
 # 终端 2：构建并启动 Java 网关（同时托管 Vue 页面）
 mvn -f java/pom.xml -DskipTests package
 java -jar java/target/invoice-audit-gateway-0.1.0.jar
-
-# 可选终端 3：模拟业务系统，接收工作流回写
-python adapters/mock_business_system.py
 ```
 
 浏览器打开 `http://127.0.0.1:8080`；`AI_SERVICE_BASE_URL` 可覆盖 Python 服务地址。
@@ -104,7 +99,6 @@ python adapters/mock_business_system.py
 | Vue 控制台 | Vue 3.5.13（全局构建版，随仓库 vendored） | 由 Java 托管 | 台账、详情抽屉、RAG 问答、工作流轨迹，只调同源接口 |
 | Java 网关 | Spring Boot 2.5.14 / Java 8 | 8080 | 统一返回体、字段透传、超时降级、请求 ID、托管静态资源 |
 | Python AI 服务 | 标准库 `http.server` | 8000 | 8 条规则、RAG、工作流、LLM 抽取与说明 |
-| 模拟业务系统 | 标准库 `http.server` | 8100 | 可选，接收结论回写 |
 
 三条约束：**Vue 不直连 Python**（Python 无认证/TLS，且带管理端点）；Java 不代理 `POST /api/reset` 与 `POST /api/mode`；AI 服务不可用时审核接口统一降级为 `review`，不阻断流程。判定权仍在 Python 的 `rules.py`，Java 不做结论计算。
 
@@ -165,7 +159,7 @@ python -m invoice_audit.cli --serve --port 8000
 - 流程定义在 `data/workflows/*.json`，节点类型：`extract`、`rules`、`decide`、`rag`、`explain`、`condition`、`human_review`、`callback`。新增类型只需在 `WorkflowEngine.handlers` 注册一个函数。
 - `POST /api/workflow/run` 返回 `run_id`、`status`、`verdict`、`trace`（逐节点状态与耗时）、`rag_hits`、`explanation`、`receipt`。
 - `status == "paused"` 表示停在人工复核节点；用 `POST /api/workflow/resume` 传 `approve` / `reject` 和意见继续，之后走 `callback` 回写。
-- 回写目标由 `INVOICE_BUSINESS_CALLBACK_URL` 指定；不配置时用内存 sink。`adapters/mock_business_system.py` 是一个用合成数据扮演业务系统的替身，接口形状见 [adapters/README.md](adapters/README.md)。
+- 回写目标由 `INVOICE_BUSINESS_CALLBACK_URL` 指定；不配置时用内存 sink。对接真实业务系统需实现的接口形状见 [adapters/README.md](adapters/README.md)。
 
 工作流默认由自研 `WorkflowEngine` 执行，设置 `INVOICE_WORKFLOW_BACKEND=langgraph` 后改由 LangGraph `StateGraph` 执行同一份 JSON 流程和同一组节点函数。返回体中的 `engine` 和 `checkpoint` 可以直接确认本次是否真的走了 LangGraph；`local` 与 `langgraph` 对同一票据的结论、节点顺序必须一致，由测试固定。
 
@@ -180,7 +174,7 @@ python -m invoice_audit.cli --serve --port 8000
 | [docs/technical-design.md](docs/technical-design.md) | 技术方案：架构全景、分层设计、集成时序、部署、合规、风险与演进路线 |
 | [docs/backend-contract.md](docs/backend-contract.md) | REST 契约 v1 + AI 扩展接口、字段别名表、curl 自测、SpringBoot Controller 示例 |
 | [docs/activiti-integration.md](docs/activiti-integration.md) | BPMN 片段、JavaDelegate 示例、结论网关、人工复核与降级策略 |
-| [adapters/README.md](adapters/README.md) | 模拟业务系统运行方式、替换真实系统需实现的两个接口 |
+| [adapters/README.md](adapters/README.md) | 对接真实系统需实现的两个接口与回写约定 |
 
 典型接法：审批流里加一个 `ServiceTask` 调用 `POST /api/workflow/run`，把 `verdict` 写进流程变量，用排他网关分成放行 / 人工复核 / 退回三条分支；AI 服务不可用时统一降级为 `review`，不阻断业务。
 
@@ -247,7 +241,7 @@ data/workflows/  JSON 流程定义
 web/             自包含交互页 + 离线数据生成脚本
 web/vue/         Vue 3 控制台（由 Java 网关托管静态资源）
 java/            Spring Boot 业务网关（pom.xml + 8 个 Java 类）
-adapters/        模拟业务系统（可替换成真实系统）
+adapters/        业务系统对接契约说明
 docs/            技术方案、后端契约、Activiti 接入说明
 tests/           规则、RAG、工作流与接口测试
 examples/        可编程调用示例

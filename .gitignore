@@ -32,3 +32,8 @@ reports/*.json
 .vscode/
 .DS_Store
 Thumbs.db
+
+# 调试临时 dump 产物
+.bpmn_dump*.html
+.hist_dom*.html
+web/vue/.bpmn_dump*.html

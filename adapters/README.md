@@ -1,34 +1,14 @@
-# 对接层：模拟业务系统
+# 对接层：业务系统回写契约
 
-这个目录放的是**可以被真实系统替换掉的那一半**。目的是让 AI 服务在开发、演示和开源时，不依赖任何内网或真实数据，也能跑通完整闭环：
+真实业务系统**一行代码都不用搬进这个仓库**。这一层只定义 AI 服务与业务系统之间的两个接口形状；AI 服务侧不需要改动，只要对方按契约提供接口即可。
+
+数据流：
 
 ```
 业务系统取单据 → AI 服务审核（规则 + RAG + 工作流）→ 结论回写业务系统 → 进入后续审批
 ```
 
-## 本地跑通
-
-第一个终端启动模拟业务系统：
-
-```bash
-python adapters/mock_business_system.py
-# http://127.0.0.1:8100
-```
-
-第二个终端启动 AI 服务，并告诉它把结论回写到哪里：
-
-```bash
-# Linux / macOS
-export INVOICE_BUSINESS_CALLBACK_URL=http://127.0.0.1:8100/api/callback
-# Windows PowerShell
-$env:INVOICE_BUSINESS_CALLBACK_URL="http://127.0.0.1:8100/api/callback"
-
-python -m invoice_audit.cli --serve --port 8000
-```
-
-然后在页面点「跑工作流」，最后到 `http://127.0.0.1:8100/api/records` 就能看到回写记录。`GET /api/invoices` 返回的是 `data/samples/` 里的合成单据，全部虚构。
-
-模拟系统提供三个接口：`GET /api/health`、`GET /api/invoices`、`POST /api/callback`、`GET /api/records`。
+不配置回写地址时，工作流用内存 sink（`callback` 节点只记录轨迹，不对外发请求），离线也能跑通完整链路。
 
 ## 换成真实系统
 
@@ -56,4 +36,4 @@ AI 服务侧**一行代码都不用改**，只要真实系统提供同样形状�
 
 ## 合规提醒
 
-本目录所有地址都是回环地址、所有单据都是合成数据。**提交到公开仓库前，不要写入任何真实系统地址、账号、内网 IP、业务表字段或客户名称**；这些配置只放在环境变量里，且不要提交 `.env`。
+不要写入任何真实系统地址、账号、内网 IP、业务表字段或客户名称；这些配置只放在环境变量里，且不要提交 `.env`。

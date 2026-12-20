@@ -25,7 +25,7 @@
 | 工作流 | 2 份 JSON 流程定义（8 节点含人工复核 / 5 节点自动），8 类可插拔节点 |
 | 接口 | REST 契约 v1 共 11 个接口，最小接入只需 2 个 |
 | 前端 | 单文件自包含页面，离线预览 + 可配置 Base URL 连任意后端 |
-| 对接 | Activiti `ServiceTask` + 排他网关；另有模拟业务系统承担联调替身 |
+| 对接 | Activiti `ServiceTask` + 排他网关；回写地址可配，默认内存 sink |
 | 质量 | 65 项单元测试全过，端到端闭环已跑通 |
 | 依赖 | 核心链路 **0 个第三方包**；配模型密钥后自动启用 LLM / 真 embedding |
 
@@ -62,7 +62,7 @@
 | 源系统含内部地址、明文密钥、个人信息与业务资产 | AI 层从零编写，零代码搬移、零 `.git` 历史继承、零真实配置拷贝 |
 | 判定必须可审计 | 结论由 `if/else` 规则产生；模型输出只进入「抽取」与「说明」字段 |
 | 无密钥也要能跑通 | 全链路提供 `local-hash` 向量与正则抽取两条零依赖降级路径 |
-| 开源仓库必须自洽 | 合成数据 + 模拟业务系统，不依赖内网即可复现全部演示 |
+| 开源仓库必须自洽 | 合成数据 + 内存 sink，不依赖内网即可复现全部演示 |
 
 ---
 
@@ -132,20 +132,18 @@ flowchart LR
         B0 --> B1 --> B2 --> B3 --> B4 --> B5 --> B6
     end
 
-    subgraph MOCK["替身 / 演示层（合成数据）"]
-        C1["模拟业务系统 :8100"]
+    subgraph MOCK["演示层（合成数据）"]
         C2["合成票据 / 制度语料"]
         C3["自包含 Web 页面"]
     end
 
     A2 <-->|"HTTP / JSON"| B0
-    B6 -->|"结论回写"| C1
-    B6 -.->|"生产时替换"| A4
+    B6 -.->|"可选回写"| A4
     C2 --> B1
     C3 <-->|"Base URL 可配"| B0
 ```
 
-**读法**：生产环境下业务系统通过 `ServiceTask` 调用 AI 中台，同步拿结论走网关；模拟业务系统只在本地联调时代替它，用于验证 `callback` 回写链路。替换时**AI 侧代码零改动**，只需改 `INVOICE_BUSINESS_CALLBACK_URL`。
+**读法**：生产环境下业务系统通过 `ServiceTask` 调用 AI 中台，同步拿结论走网关；回写地址由 `INVOICE_BUSINESS_CALLBACK_URL` 指定，不配置则走内存 sink。**配回写地址时 AI 侧代码零改动**，只需填真实业务系统的接收接口。
 
 ### 3.2 分层职责
 
@@ -155,7 +153,7 @@ flowchart LR
 | 编排层 | `invoice_audit/workflow.py`、`data/workflows/*.json` | 节点调度、条件分支、人工暂停 / 恢复、轨迹记录、业务回写 |
 | 能力层 | `extractor.py`、`rules.py`、`policy.py`、`rag.py` | 抽取、判定、条款限额、向量检索与问答 |
 | 输出层 | `models.py`、`report.py` | 统一数据结构、Markdown / JSON 报告 |
-| 适配层 | `adapters/mock_business_system.py`、`docs/*` | 联调替身、契约定义、Java 侧接入示例 |
+| 适配层 | `adapters/README.md`、`docs/*` | 业务系统对接契约、Java 侧接入示例 |
 
 ### 3.3 五条设计原则
 
@@ -209,7 +207,7 @@ flowchart LR
 
 1. **收口而非直连**：Python 服务无认证、无 TLS、CORS 默认 `*`，且带管理端点；浏览器直连等于把管理接口暴露出去。所有跨域、鉴权扩展点、字段映射与审计都由 Java 承担。
 2. **判定权不变**：Java 只转发与包装，不解释、不改写 `verdict`。降级时返回固定的 `review`，不伪造结论。
-3. **不双写**：本地演示里结论回写仍由 Python 的 `BusinessSink` 发给可选模拟业务系统；接真实业务系统时应关闭 Python 侧回写，改由 Java / Activiti 统一落库（见 6.4）。
+3. **不双写**：本地演示里结论回写由 Python 的 `BusinessSink` 发给内存 sink；接真实业务系统时应关闭 Python 侧回写，改由 Java / Activiti 统一落库（见 6.4）。
 4. **保留原有单文件页面**：`web/index.html` 继续作为零依赖离线预览存在，可直连 8000；两套前端互不依赖。
 5. **构建产物不入库**：`java/target/` 与 `*.jar` 已加入 `.gitignore`，仓库只保存源码与 vendored 的 Vue 运行时。
 
@@ -421,7 +419,7 @@ sequenceDiagram
 ### 6.6 落地步骤
 
 1. **契约对齐**：业务系统按 [backend-contract.md](backend-contract.md) 确认字段映射，先用自己的 Controller 返回一份静态报告，让页面连上。
-2. **本地联调**：起 AI 服务（`:8000`）与模拟业务系统（`:8100`），验证 `/api/workflow/run` → `/api/callback` 闭环。
+2. **本地联调**：起 AI 服务（`:8000`），用一个临时接收接口验证 `/api/workflow/run` → `/api/callback` 闭环；不配回写地址时走内存 sink。
 3. **挂审批流**：在测试环境流程定义里加 `ServiceTask` + 网关，用 `quick-review` 跑通三条分支。
 4. **语料接入**：把可公开的制度 / 合同文档清洗后同步到 AI 侧索引目录，替换合成语料；敏感文档不出内网。
 5. **灰度**：先只对低风险费用类别启用，人工复核比例与误判率观察稳定后再扩大范围。
@@ -434,12 +432,12 @@ sequenceDiagram
 ### 7.1 本地开发（三进程）
 
 ```bash
-# 终端 1：模拟业务系统（接收结论回写），监听 127.0.0.1:8100
-python adapters/mock_business_system.py
+# AI 服务 + Web 页面，监听 127.0.0.1:8000
+python -m invoice_audit.cli --serve --port 8000
 
-# 终端 2：AI 服务 + Web 页面，监听 127.0.0.1:8000
-INVOICE_BUSINESS_CALLBACK_URL=http://127.0.0.1:8100/api/callback \
-  python -m invoice_audit.cli --serve --port 8000
+# 需要回写时，把地址指向自己的业务系统接收接口
+# INVOICE_BUSINESS_CALLBACK_URL=http://127.0.0.1:your-port/api/callback \
+#   python -m invoice_audit.cli --serve --port 8000
 
 # 浏览器：http://127.0.0.1:8000（或直接双击 web/index.html 后填 Base URL）
 ```
@@ -643,7 +641,7 @@ data/samples/         6 张合成票据 + 历史指纹库
 data/workflows/       2 份 JSON 流程定义
 policies/             规则限额用的合成制度
 web/                  自包含页面 + 离线数据生成脚本
-adapters/             模拟业务系统（生产时替换）
+adapters/             业务系统对接契约说明
 docs/                 backend-contract / activiti-integration / technical-design
 tests/                65 项单元测试
 examples/ reports/    编程示例 / 生成的报告（不入库）
@@ -668,7 +666,7 @@ examples/ reports/    编程示例 / 生成的报告（不入库）
 | [README.md](../README.md) | 项目定位、快速开始、配置与路线图 |
 | [backend-contract.md](backend-contract.md) | REST 契约 v1、字段别名、curl 自测、SpringBoot 示例 |
 | [activiti-integration.md](activiti-integration.md) | BPMN 片段、JavaDelegate、网关、降级与上线检查 |
-| [adapters/README.md](../adapters/README.md) | 模拟业务系统运行方式与替换真实系统需实现的接口 |
+| [adapters/README.md](../adapters/README.md) | 对接真实系统需实现的接口与回写约定 |
 | 本文 | 架构全景、设计取舍、集成方案、部署、合规、风险与演进 |
 
 ## 附录 D · 版本记录

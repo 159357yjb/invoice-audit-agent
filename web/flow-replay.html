@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Activiti 流程实例回放 · 令牌是怎么走的</title>
+<style>
+/* ============ 语义令牌（浅色为主，可切换深色） ============ */
+:root{
+  --bg:#f1f4f8; --surface:#ffffff; --surface-2:#f7f9fc;
+  --line:#dfe5ee; --line-2:#edf1f6;
+  --ink-1:#1d2738; --ink-2:#47566b; --ink-3:#66748a;
+  --focus:#1c62c4;
+  --ai:#1c62c4;       --ai-soft:#eaf2fd;
+  --human:#6f45b8;    --human-soft:#f1ebfb;
+  --pass:#0f7a50;     --pass-soft:#e5f5ed;
+  --reject:#b4630a;   --reject-soft:#fdf0df;
+  --neutral:#5c6b82;  --neutral-soft:#eef1f5;
+  --flow:#8d9aad;
+  --tag-bg:#eef2f8;
+  --dur:180ms;
+}
+:root[data-theme="dark"]{
+  --bg:#131a25; --surface:#1b2533; --surface-2:#222e3f;
+  --line:#35435a; --line-2:#2b384c;
+  --ink-1:#eaf0fa; --ink-2:#b6c4d8; --ink-3:#91a1b8;
+  --focus:#6aa5ff;
+  --ai:#6aa5ff;       --ai-soft:#1d3454;
+  --human:#b493f5;    --human-soft:#33254f;
+  --pass:#4cc391;     --pass-soft:#173d2f;
+  --reject:#e5a556;   --reject-soft:#4a3418;
+  --neutral:#9fb0c8;  --neutral-soft:#2b384c;
+  --flow:#66748a;
+  --tag-bg:#2b384c;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink-1);font:13px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.5}
+.mono,.num{font-family:ui-monospace,SFMono-Regular,Consolas,"Microsoft YaHei",monospace;font-variant-numeric:tabular-nums}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+/* ============ 骨架 ============ */
+.wrap{max-width:1180px;margin:0 auto;padding:20px 18px 40px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:6px}
+.card+.card{margin-top:14px}
+.card-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 14px;border-bottom:1px solid var(--line)}
+.card-hd h2{margin:0;font-size:13px;font-weight:700;letter-spacing:.2px}
+.card-bd{padding:14px}
+.hint{font-size:11px;color:var(--ink-3)}
+.section-tag{font-size:11px;color:var(--ink-3);border:1px solid var(--line);background:var(--surface-2);border-radius:3px;padding:1px 7px}
+
+/* ============ 页头 ============ */
+.hd{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.hd-txt{flex:1;min-width:260px}
+.hd h1{margin:0 0 5px;font-size:19px;font-weight:700;letter-spacing:.3px}
+.hd p{margin:0;color:var(--ink-2);font-size:12px;max-width:760px}
+.ghost-btn{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:6px 11px;font-size:12px}
+.ghost-btn:hover{background:var(--surface-2)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tab{border:1px solid var(--line);background:var(--surface);border-radius:4px;padding:7px 13px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:7px}
+.tab:hover{background:var(--surface-2)}
+.tab[aria-pressed="true"]{border-color:var(--focus);background:var(--surface-2);color:var(--focus)}
+.tab .dot{width:8px;height:8px;border-radius:50%;background:var(--flow);flex:none}
+.tab[data-kind="pass"] .dot{background:var(--pass)}
+.tab[data-kind="reject"] .dot{background:var(--reject)}
+.tab[aria-pressed="true"][data-kind="pass"] .dot{background:var(--pass)}
+.tab[aria-pressed="true"][data-kind="reject"] .dot{background:var(--reject)}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.meta-i{border:1px solid var(--line);background:var(--surface-2);border-radius:4px;padding:5px 10px;font-size:11px;color:var(--ink-2)}
+.meta-i b{color:var(--ink-1);font-weight:700}
+.evidence{margin-top:10px;padding:9px 12px;border:1px solid var(--line);border-left:3px solid var(--focus);border-radius:4px;background:var(--surface-2);font-size:12px;color:var(--ink-1)}
+.evidence[data-kind="reject"]{border-left-color:var(--reject)}
+.evidence[data-kind="pass"]{border-left-color:var(--pass)}
+.evidence b{font-weight:700}
+
+/* ============ 节点图 ============ */
+.graph-scroll{overflow-x:auto;overflow-y:hidden;border:1px solid var(--line);border-radius:4px;background:var(--surface)}
+#graph{display:block;width:860px;height:400px}
+.legend{display:flex;gap:8px 16px;flex-wrap:wrap;margin-top:10px;font-size:11px;color:var(--ink-2)}
+.legend span{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.sw{width:11px;height:11px;border-radius:2px;border:1.5px solid;flex:none}
+.sw.ai{border-color:var(--ai);background:var(--ai-soft)}
+.sw.human{border-color:var(--human);background:var(--human-soft)}
+.sw.pass{border-color:var(--pass);background:var(--pass-soft)}
+.sw.reject{border-color:var(--reject);background:var(--reject-soft)}
+.sw.neutral{border-color:var(--neutral);background:var(--neutral-soft)}
+.sw.line-todo{height:0;width:16px;border:0;border-top:2px dashed var(--flow);border-radius:0}
+.sw.line-done{height:0;width:16px;border:0;border-top:3px solid var(--focus);border-radius:0}
+
+.edge-line{fill:none;stroke:var(--flow);stroke-width:1.6;stroke-dasharray:5 4;transition:stroke var(--dur),stroke-width var(--dur)}
+.edge[data-state="done"] .edge-line{stroke:var(--focus);stroke-width:2.2;stroke-dasharray:none}
+.edge[data-state="active"] .edge-line{stroke:var(--focus);stroke-width:3.4;stroke-dasharray:none}
+.edge-label rect{fill:var(--surface);stroke:var(--line);stroke-width:1;transition:fill var(--dur)}
+.edge-label text{font:11px ui-monospace,SFMono-Regular,Consolas,"Microsoft YaHei",monospace;fill:var(--ink-3);transition:fill var(--dur)}
+.edge[data-state="done"] .edge-label rect,.edge[data-state="active"] .edge-label rect{fill:var(--focus);stroke:var(--focus)}
+.edge[data-state="done"] .edge-label text,.edge[data-state="active"] .edge-label text{fill:#ffffff;font-weight:700}
+.edge[data-state="active"] .edge-label rect{stroke-width:2}
+
+.node[data-kind="ai"]{--c:var(--ai);--cs:var(--ai-soft)}
+.node[data-kind="human"]{--c:var(--human);--cs:var(--human-soft)}
+.node[data-kind="pass"]{--c:var(--pass);--cs:var(--pass-soft)}
+.node[data-kind="reject"]{--c:var(--reject);--cs:var(--reject-soft)}
+.node[data-kind="neutral"]{--c:var(--neutral);--cs:var(--neutral-soft)}
+.node-box{fill:var(--surface-2);stroke:var(--flow);stroke-width:1.4;stroke-dasharray:4 3;transition:fill var(--dur),stroke var(--dur),stroke-width var(--dur)}
+.node[data-state="done"] .node-box{fill:var(--cs);stroke:var(--c);stroke-width:1.6;stroke-dasharray:none}
+.node[data-state="active"] .node-box{fill:var(--cs);stroke:var(--c);stroke-width:3;stroke-dasharray:none}
+.node-name{font-size:12px;font-weight:700;fill:var(--ink-3);text-anchor:middle}
+.node[data-state="done"] .node-name{fill:var(--ink-1)}
+.node[data-state="active"] .node-name{fill:var(--c)}
+.node-id{font:11px ui-monospace,SFMono-Regular,Consolas,"Microsoft YaHei",monospace;fill:var(--ink-3);text-anchor:middle}
+.node-status{font-size:11px;fill:var(--ink-3);text-anchor:middle}
+.node[data-state="done"] .node-status{fill:var(--ink-2)}
+.node[data-state="active"] .node-status{fill:var(--c);font-weight:700}
+.gw-mark{stroke:var(--ink-3);stroke-width:1.6;fill:none}
+.node[data-state="active"] .gw-mark{stroke:var(--c);stroke-width:2}
+.tok-out{fill:var(--surface);stroke:var(--focus);stroke-width:2.4}
+.tok-in{fill:var(--focus)}
+#tokenDot{transition:transform var(--dur)}
+
+/* ============ 控制条 ============ */
+.ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:4px;padding:7px 13px;font-size:12px;font-weight:600}
+.btn:hover:not(:disabled){background:var(--surface-2)}
+.btn.primary{border-color:var(--focus);color:var(--focus);background:var(--surface-2)}
+.btn.primary:hover:not(:disabled){background:var(--ai-soft)}
+.steps{display:flex;gap:5px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.step-dot{width:30px;height:30px;border:1px solid var(--line);background:var(--surface);border-radius:4px;font-size:11px;font-weight:700;color:var(--ink-3);padding:0}
+.step-dot[data-state="done"]{border-color:var(--focus);color:var(--focus);background:var(--surface-2)}
+.step-dot[data-state="active"]{border-color:var(--focus);background:var(--focus);color:#fff}
+.step-dot:hover{background:var(--surface-2)}
+.step-dot[data-state="active"]:hover{background:var(--focus)}
+.kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 5px;font-size:11px;background:var(--surface-2);color:var(--ink-2)}
+.ctrl-note{margin-top:10px;font-size:11px;color:var(--ink-3)}
+
+/* ============ 详情 ============ */
+.detail-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;margin-top:14px}
+@media (max-width:900px){.detail-grid{grid-template-columns:1fr}}
+.pane{padding:14px}
+.pane h3{margin:0 0 10px;font-size:12px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.step-count{font-size:11px;color:var(--focus);font-weight:700;border:1px solid var(--focus);border-radius:3px;padding:1px 7px}
+.badge{display:inline-block;font-size:11px;border:1px solid;border-radius:3px;padding:1px 7px;font-weight:600}
+.badge.ai{color:var(--ai);border-color:var(--ai);background:var(--ai-soft)}
+.badge.human{color:var(--human);border-color:var(--human);background:var(--human-soft)}
+.badge.pass{color:var(--pass);border-color:var(--pass);background:var(--pass-soft)}
+.badge.reject{color:var(--reject);border-color:var(--reject);background:var(--reject-soft)}
+.badge.neutral{color:var(--neutral);border-color:var(--neutral);background:var(--neutral-soft)}
+.badge.cond{color:var(--ai);border-color:var(--ai);background:var(--ai-soft)}
+.badge.default{color:var(--reject);border-color:var(--reject);background:var(--reject-soft)}
+.badge.plain{color:var(--ink-2);border-color:var(--line);background:var(--surface-2)}
+.kv{width:100%;border-collapse:collapse;font-size:12px}
+.kv th,.kv td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line-2);vertical-align:top}
+.kv th{width:96px;font-weight:600;color:var(--ink-3);font-size:11px;white-space:nowrap}
+.kv td{color:var(--ink-1);word-break:break-word}
+.kv tr:last-child th,.kv tr:last-child td{border-bottom:0}
+.block{margin-top:12px;border:1px solid var(--line);border-radius:4px;background:var(--surface-2);padding:10px 12px}
+.block-t{font-size:11px;font-weight:700;color:var(--ink-2);margin-bottom:6px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.block p{margin:4px 0 0;font-size:12px;color:var(--ink-1)}
+.block .code{font:11px/1.7 ui-monospace,SFMono-Regular,Consolas,"Microsoft YaHei",monospace;color:var(--ink-1);background:var(--tag-bg);border:1px solid var(--line);border-radius:3px;padding:2px 5px;word-break:break-all}
+.dur-hint{color:var(--focus);font-weight:600}
+.act-list{margin:0;padding:0;list-style:none;font-size:12px}
+.act-list li{padding:4px 0;border-bottom:1px dashed var(--line-2);display:flex;gap:8px;align-items:flex-start}
+.act-list li:last-child{border-bottom:0}
+.act-list b{flex:none;width:70px;color:var(--ink-3);font-weight:600;font-size:11px;padding-top:1px}
+.act-list span{flex:1;word-break:break-word}
+
+table.vars{width:100%;border-collapse:collapse;font-size:12px}
+table.vars th{text-align:left;font-size:11px;color:var(--ink-3);font-weight:600;padding:6px 7px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.vars td{padding:7px;border-bottom:1px solid var(--line-2);vertical-align:top;word-break:break-word}
+table.vars tr[data-state="hidden"] td{color:var(--ink-3);background:var(--surface-2)}
+table.vars tr[data-state="fresh"] td{background:var(--ai-soft)}
+.v-name{font:11px ui-monospace,SFMono-Regular,Consolas,"Microsoft YaHei",monospace;font-weight:700;color:var(--ink-1)}
+.v-val{font-size:12px;color:var(--ink-1)}
+.v-state{font-size:11px;white-space:nowrap;font-weight:600}
+.v-state.hidden{color:var(--ink-3)}
+.v-state.visible{color:var(--ink-2)}
+.v-state.fresh{color:var(--ai)}
+.v-src{font-size:11px;color:var(--ink-3)}
+.var-note{margin-top:9px;font-size:11px;color:var(--ink-3)}
+
+/* ============ 白话结论 / 出处 ============ */
+.why{display:flex;gap:12px;align-items:flex-start;padding:13px 14px}
+.why-ic{flex:none;width:26px;height:26px;border:1px solid var(--focus);color:var(--focus);border-radius:4px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.why-t{font-size:11px;color:var(--ink-3);font-weight:600;margin-bottom:3px}
+.why-x{font-size:13px;color:var(--ink-1);font-weight:600}
+.why-x em{font-style:normal;color:var(--focus)}
+.foot{padding:12px 14px;font-size:11px;color:var(--ink-2);line-height:1.9}
+.foot b{color:var(--ink-1)}
+.foot .mono{color:var(--ink-2);background:var(--tag-bg);border:1px solid var(--line);border-radius:3px;padding:1px 4px}
+
+@media (prefers-reduced-motion: reduce){
+  :root{--dur:0ms}
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+@media (max-width:640px){
+  .wrap{padding:14px 12px 30px}
+  .hd h1{font-size:17px}
+  .steps{margin-left:0;width:100%}
+  .card-hd{padding:10px 12px}
+  .card-bd,.pane{padding:12px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hd">
+    <div class="hd-txt">
+      <h1>Activiti 流程实例回放 · 令牌是怎么走的</h1>
+      <p>不是抽象概念，是两条真实跑完的流程实例。按「下一步」看 execution 的令牌停在哪、停了多久、沿哪条 sequenceFlow 走、变量在什么时候才出现。</p>
+      <div class="tabs" id="tabs" role="group" aria-label="选择流程实例"></div>
+      <div class="meta" id="meta"></div>
+      <div class="evidence" id="evidence"></div>
+    </div>
+    <button class="ghost-btn" id="themeBtn" type="button" aria-pressed="false">切换深色</button>
+  </header>
+
+  <section class="card" aria-labelledby="graphTitle">
+    <div class="card-hd">
+      <h2 id="graphTitle">BPMN 节点图 · 令牌当前位置</h2>
+      <span class="section-tag">expense-approval.bpmn20.xml</span>
+      <span class="hint">图可横向滚动；虚线 = 未走，实线加亮 = 已走的 sequenceFlow</span>
+    </div>
+    <div class="card-bd">
+      <div class="graph-scroll" tabindex="0" role="img" aria-label="流程节点图，当前令牌位置与已走过的连线在右侧详情中同步播报">
+        <svg id="graph" viewBox="0 0 860 400" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+      </div>
+      <div class="legend" aria-label="图例">
+        <span><i class="sw ai"></i>AI 服务节点（蓝）</span>
+        <span><i class="sw human"></i>人工节点（紫）</span>
+        <span><i class="sw pass"></i>通过结果（绿）</span>
+        <span><i class="sw reject"></i>驳回结果（黄）</span>
+        <span><i class="sw neutral"></i>网关 / 终点 / 开始（中性）</span>
+        <span><i class="sw line-done"></i>已走过的连线</span>
+        <span><i class="sw line-todo"></i>未走过的连线</span>
+        <span>节点内文字：已走过 / 令牌在此 / 未到达 / 本实例未经过</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="ctrlTitle">
+    <div class="card-hd"><h2 id="ctrlTitle">播放控制</h2><span class="section-tag" id="stepLabel">第 1 / 6 步</span></div>
+    <div class="card-bd">
+      <div class="ctrl">
+        <button class="btn" id="prevBtn" type="button">上一步</button>
+        <button class="btn primary" id="nextBtn" type="button">下一步</button>
+        <button class="btn" id="playBtn" type="button" aria-pressed="false">自动播放</button>
+        <button class="btn" id="resetBtn" type="button">重置</button>
+        <div class="steps" id="steps" role="group" aria-label="直接跳到某一步"></div>
+      </div>
+      <div class="ctrl-note" id="ctrlNote">键盘：<span class="kbd">←</span> 上一步 / <span class="kbd">→</span> 下一步；自动播放约 900ms 一步。</div>
+    </div>
+  </section>
+
+  <div class="detail-grid">
+    <section class="card pane" aria-labelledby="detailTitle">
+      <h3 id="detailTitle">这一步到底发生了什么 <span class="step-count" id="stepCount">第 1 / 6 步</span></h3>
+      <div id="detail"></div>
+    </section>
+    <section class="card pane" aria-labelledby="varTitle">
+      <h3 id="varTitle">当前可见的流程变量 <span class="section-tag">act_hi_varinst</span></h3>
+      <div id="vars"></div>
+    </section>
+  </div>
+
+  <section class="card why" aria-labelledby="whyTitle">
+    <div class="why-ic" aria-hidden="true">→</div>
+    <div>
+      <div class="why-t" id="whyTitle">这一步之后，为什么去下一个节点</div>
+      <div class="why-x" id="whyText"></div>
+    </div>
+  </section>
+
+  <footer class="card foot">
+    <b>真实数据出处（未做任何简化或编造）</b><br>
+    节点轨迹与时间来自 MySQL <span class="mono">invoice_audit.act_hi_actinst</span>，流程变量来自 <span class="mono">invoice_audit.act_hi_varinst</span>；拓扑、连线 id、条件表达式与 default 兜底来自 <span class="mono">java/src/main/resources/processes/expense-approval.bpmn20.xml</span>。<br>
+    实例 57505 的原始查询只给出了「进入时间 + 停留毫秒」，其「离开时间」由这两项推算并已标注，不作为原始记录展示。节点内部动作说明来自对应 Delegate / Controller 的实现。
+  </footer>
+
+  <div class="sr-only" id="live" role="status" aria-live="polite" aria-atomic="true"></div>
+</div>
+
+<script>
+(function (root) {
+  'use strict';
+
+  /* ================================================================
+     1) 拓扑：与 expense-approval.bpmn20.xml 的 BPMNDiagram 坐标一致
+     ================================================================ */
+  var NODE_DEFS = [
+    {id:'start',          name:'开始',         type:'startEvent',       kind:'neutral', shape:'circle',  cx:78,  cy:198, r:18, tx:78,  ly:234},
+    {id:'aiReview',       name:'AI 自动审核',   type:'serviceTask',      kind:'ai',      shape:'rect',    x:150, y:166, w:110, h:64, tx:205, ly:190, inside:true},
+    {id:'manualReview',   name:'人工终审',      type:'userTask',         kind:'human',   shape:'rect',    x:320, y:166, w:110, h:64, tx:375, ly:190, inside:true},
+    {id:'humanGateway',   name:'人工结论分支',   type:'exclusiveGateway', kind:'neutral', shape:'diamond', cx:515, cy:198, rr:25, tx:515, ly:242},
+    {id:'recordPass',     name:'记录人工通过',   type:'serviceTask',      kind:'pass',    shape:'rect',    x:600, y:80,  w:110, h:64, tx:655, ly:104, inside:true},
+    {id:'recordReject',   name:'记录人工驳回',   type:'serviceTask',      kind:'reject',  shape:'rect',    x:600, y:290, w:110, h:64, tx:655, ly:314, inside:true},
+    {id:'endApproved',    name:'通过结束',      type:'endEvent',         kind:'pass',    shape:'circle',  cx:788, cy:110, r:18, tx:788, ly:146},
+    {id:'endRejected',    name:'驳回结束',      type:'endEvent',         kind:'reject',  shape:'circle',  cx:788, cy:322, r:18, tx:788, ly:358}
+  ];
+  var NODE_MAP = {};
+  NODE_DEFS.forEach(function (n) { NODE_MAP[n.id] = n; });
+
+  var EDGE_DEFS = [
+    {id:'flowStart',          from:'start',        to:'aiReview',      pts:[[96,198],[150,198]],                              label:[123,216], cond:'none',      expr:null},
+    {id:'flowAiToManual',     from:'aiReview',     to:'manualReview',  pts:[[260,198],[320,198]],                             label:[290,250], cond:'none',      expr:null},
+    {id:'flowManualToGateway',from:'manualReview', to:'humanGateway',  pts:[[430,198],[490,198]],                             label:[460,152], cond:'none',      expr:null},
+    {id:'flowHumanApprove',   from:'humanGateway', to:'recordPass',    pts:[[540,198],[565,198],[565,112],[600,112]],         label:[565,64],  cond:'condition', expr:"${decision == 'approve'}"},
+    {id:'flowHumanReject',    from:'humanGateway', to:'recordReject',  pts:[[540,198],[565,198],[565,322],[600,322]],         label:[565,376], cond:'default',   expr:null},
+    {id:'flowPassEnd',        from:'recordPass',   to:'endApproved',   pts:[[710,112],[770,110]],                             label:[740,68],  cond:'none',      expr:null},
+    {id:'flowRejectEnd',      from:'recordReject', to:'endRejected',   pts:[[710,322],[770,322]],                             label:[740,278], cond:'none',      expr:null}
+  ];
+  var EDGE_MAP = {};
+  EDGE_DEFS.forEach(function (e) { EDGE_MAP[e.id] = e; });
+
+  /* 节点行为：内部动作 / 外部调用 / 触发方（来自 Delegate 与 Controller 实现） */
+  var NODE_BEHAVIOR = {
+    start:{
+      trigger:'引擎内部',
+      internal:'创建 execution，指针指向 startEvent；在 act_hi_actinst 落一条 startEvent 记录。',
+      external:'无外部调用。startEvent 不是 wait state，不挂起。',
+      cls:'com.example.audit.delegate.AiReviewDelegate（下一步才反射）'
+    },
+    aiReview:{
+      trigger:'引擎反射调用 Delegate',
+      internal:'按 activiti:class 反射实例化并执行 execute()；返回后把 auditVerdict / auditSummary / auditReportJson 写入流程变量。同步节点，execute() 一返回就自动沿出边前进。',
+      external:'RestTemplate POST http://127.0.0.1:8000/api/audit，等待 Python 审核服务返回。',
+      cls:'activiti:class="com.example.audit.delegate.AiReviewDelegate"'
+    },
+    manualReview:{
+      trigger:'外部人工提交（HTTP）',
+      internal:'activiti:assignee="reviewer"，userTask 是 wait state：在 act_ru_task 建一条任务，execution 挂起，令牌停在这里。',
+      external:'等待 POST /api/approval/tasks/{taskId}/complete，请求体 {decision, note}；TaskService.complete() 才让令牌继续，同时写入 decision / note。',
+      cls:'assignee="reviewer"，act_ru_task 中的一条待办'
+    },
+    humanGateway:{
+      trigger:'引擎内部（条件求值）',
+      internal:'exclusiveGateway 对出边的 conditionExpression 依次求值，取第一条为 true 的；都不满足则走 default 指定的出边。',
+      external:'无外部调用，只读当前 execution 的流程变量。',
+      cls:'exclusiveGateway default="flowHumanReject"'
+    },
+    recordPass:{
+      trigger:'引擎反射调用 Delegate',
+      internal:'com.example.audit.delegate.RecordResultDelegate 用 JdbcTemplate 写 ai_audit_result 与 invoice_bill，并写入 finalVerdict / humanDecision。同步节点。',
+      external:'无外部 HTTP 调用，只有 JDBC 写库。',
+      cls:'activiti:class="com.example.audit.delegate.RecordResultDelegate"'
+    },
+    recordReject:{
+      trigger:'引擎反射调用 Delegate',
+      internal:'com.example.audit.delegate.RecordResultDelegate 用 JdbcTemplate 写 ai_audit_result 与 invoice_bill，并写入 finalVerdict / humanDecision。同步节点。',
+      external:'无外部 HTTP 调用，只有 JDBC 写库。',
+      cls:'activiti:class="com.example.audit.delegate.RecordResultDelegate"'
+    },
+    endApproved:{
+      trigger:'引擎内部（终态）',
+      internal:'endEvent 终止 execution，act_hi_actinst 记 endTime，流程实例结束。',
+      external:'无外部调用，没有出边。',
+      cls:'endEvent'
+    },
+    endRejected:{
+      trigger:'引擎内部（终态）',
+      internal:'endEvent 终止 execution，act_hi_actinst 记 endTime，流程实例结束。',
+      external:'无外部调用，没有出边。',
+      cls:'endEvent'
+    }
+  };
+
+  /* 变量出现时机（0-based 步序号）与写入来源 */
+  var VAR_DEFS = [
+    {key:'auditVerdict',  at:1, src:'aiReview',       srcText:'AiReviewDelegate.execute() 返回时写入'},
+    {key:'auditSummary',  at:1, src:'aiReview',       srcText:'AiReviewDelegate.execute() 返回时写入'},
+    {key:'decision',      at:3, src:'manualReview',   srcText:'POST .../complete 提交 {decision,note} 时写入'},
+    {key:'note',          at:3, src:'manualReview',   srcText:'POST .../complete 提交 {decision,note} 时写入'},
+    {key:'finalVerdict',  at:5, src:'recordResult',   srcText:'RecordResultDelegate 写库时写入'},
+    {key:'humanDecision', at:5, src:'recordResult',   srcText:'RecordResultDelegate 写库时写入'}
+  ];
+
+  /* ================================================================
+     2) 两条真实实例轨迹（act_hi_actinst / act_hi_varinst）
+     ================================================================ */
+  var INSTANCES = {
+    pass: {
+      key:'pass', id:'57527', label:'通过', kind:'pass',
+      endText:'endApproved · 通过结束', totalMs:7515, totalText:'7.515 秒',
+      leaveIsDerived:false,
+      evidence:'AI 判 <b>auditVerdict=pass</b>，但 <b>flowAiToManual 无条件</b>；人工提交 <b>decision=approve</b> 命中 <b>${decision == \'approve\'}</b>，最终到 <b>endApproved</b>。',
+      vars:{
+        auditVerdict:'pass',
+        auditSummary:'共 8 项检查，0 项拦截、0 项告警，结论：通过。',
+        decision:'approve',
+        note:'E2E测试：人工复核通过。',
+        finalVerdict:'pass',
+        humanDecision:'approve'
+      },
+      steps:[
+        {node:'start', enter:'2026-12-20 14:48:45.198', leave:'2026-12-20 14:48:45.198', dur:0,
+         durHint:'0 毫秒：开始事件不等待，同一毫秒就离开。', flowId:null,
+         nextWhy:'startEvent 不是等待状态，execution 一创建就沿唯一出边 flowStart 立刻前进，不需要任何人或任何系统调用。'},
+        {node:'aiReview', enter:'2026-12-20 14:48:45.198', leave:'2026-12-20 14:48:47.617', dur:2419,
+         durHint:'2.4 秒：Delegate 在等 8000 端口 /api/audit 的 HTTP 返回。', flowId:'flowStart',
+         flowWhy:'引擎创建 execution 后沿唯一出边离开 startEvent。flowStart 在 XML 里没有 conditionExpression，是无条件边。',
+         nextWhy:'aiReview 是同步 serviceTask，execute() 返回就自动沿唯一出边 flowAiToManual 前进。这条边无条件，所以 auditVerdict=pass 不会决定走向，所有单据统一进人工终审。'},
+        {node:'manualReview', enter:'2026-12-20 14:48:47.617', leave:'2026-12-20 14:48:52.636', dur:5019,
+         durHint:'5 秒：reviewer 打开待办、点了「通过」并提交。', flowId:'flowAiToManual',
+         flowWhy:'flowAiToManual 是 aiReview 的唯一出边，XML 中没有 conditionExpression（无条件）。AI 初审只写 auditVerdict / auditSummary / auditReportJson，不决定流程走向——这是「AI 初审不决定走向」的关键。',
+         extra:'本实例：reviewer 提交 {decision:"approve", note:"E2E测试：人工复核通过。"}。',
+         nextWhy:'人工调用 complete 后，act_ru_task 的任务被完成，挂起的 execution 恢复，沿唯一出边 flowManualToGateway 进入网关；decision=approve 这时才作为流程变量可见。'},
+        {node:'humanGateway', enter:'2026-12-20 14:48:52.636', leave:'2026-12-20 14:48:52.637', dur:1,
+         durHint:'1 毫秒：只做一次条件表达式求值。', flowId:'flowManualToGateway',
+         flowWhy:'manualReview 被 complete 后 execution 从 wait state 恢复，沿唯一出边 flowManualToGateway 前进；这条边无条件。',
+         extra:'本实例求值：${decision == \'approve\'} 用 decision=approve 得到 true。',
+         nextWhy:'exclusiveGateway 取第一条条件为 true 的出边：${decision == \'approve\'} 命中，所以沿 flowHumanApprove 走到上分支的 recordPass。'},
+        {node:'recordPass', enter:'2026-12-20 14:48:52.637', leave:'2026-12-20 14:48:52.713', dur:76,
+         durHint:'76 毫秒：JdbcTemplate 写 ai_audit_result 与 invoice_bill。', flowId:'flowHumanApprove',
+         flowWhy:'出边条件 ${decision == \'approve\'} 以 decision=approve 求值为 true，exclusiveGateway 选中第一条 true 的出边 flowHumanApprove；另一条 default 边本实例不走。',
+         extra:'本实例写入：finalVerdict=pass、humanDecision=approve。',
+         nextWhy:'recordPass 是同步 serviceTask，Delegate 的 execute() 返回后自动沿唯一出边 flowPassEnd 进入 endApproved，流程终止。'},
+        {node:'endApproved', enter:'2026-12-20 14:48:52.713', leave:'2026-12-20 14:48:52.713', dur:0,
+         durHint:'0 毫秒：终止事件，execution 立刻结束。', flowId:'flowPassEnd',
+         flowWhy:'recordPass 执行完毕沿唯一出边 flowPassEnd 前进，该边无条件；endApproved 是 endEvent，令牌到此终止。',
+         nextWhy:'已到终点 endApproved，没有出边，也没有下一个节点：execution 结束，act_hi_actinst 记录 endTime。'}
+      ]
+    },
+    reject: {
+      key:'reject', id:'57505', label:'驳回', kind:'reject',
+      endText:'endRejected · 驳回结束', totalMs:22190, totalText:'22.190 秒',
+      leaveIsDerived:true,
+      evidence:'重点证据：AI 判 <b>auditVerdict=pass</b>，人工却是 <b>decision=reject</b>；条件边不成立，走 <b>default 兜底 flowHumanReject</b>，最终 <b>finalVerdict=reject</b> 到 <b>endRejected</b>。AI 结论不决定路由，人工 decision 才决定。',
+      vars:{
+        auditVerdict:'pass',
+        auditSummary:'共 8 项检查，0 项拦截、0 项告警，结论：通过。',
+        decision:'reject',
+        note:'E2E测试：AI判定通过但人工复核发现发票号码需核对，驳回补充材料。',
+        finalVerdict:'reject',
+        humanDecision:'reject'
+      },
+      steps:[
+        {node:'start', enter:'2026-12-20 14:48:03.707', leave:'2026-12-20 14:48:03.709', dur:2,
+         durHint:'2 毫秒：开始事件不等待，立刻离开。', flowId:null,
+         nextWhy:'startEvent 不是等待状态，execution 一创建就沿唯一出边 flowStart 前进，不需要任何人或任何系统调用。'},
+        {node:'aiReview', enter:'2026-12-20 14:48:03.711', leave:'2026-12-20 14:48:05.355', dur:1644,
+         durHint:'1.6 秒：Delegate 在等 8000 端口 /api/audit 的 HTTP 返回。', flowId:'flowStart',
+         flowWhy:'引擎创建 execution 后沿唯一出边离开 startEvent。flowStart 在 XML 里没有 conditionExpression，是无条件边。',
+         extra:'本实例 AI 返回：auditVerdict=pass、auditSummary="共 8 项检查，0 项拦截、0 项告警，结论：通过。"',
+         nextWhy:'aiReview 是同步 serviceTask，execute() 返回就自动沿唯一出边 flowAiToManual 前进。注意：即使 AI 判了 pass，这条边也没有条件，令牌仍然只能去人工终审，不能直接去「通过结束」。'},
+        {node:'manualReview', enter:'2026-12-20 14:48:05.355', leave:'2026-12-20 14:48:25.799', dur:20444,
+         durHint:'20.4 秒：人工在核对发票号码，然后点了「驳回」。', flowId:'flowAiToManual',
+         flowWhy:'flowAiToManual 是 aiReview 的唯一出边，XML 中没有 conditionExpression（无条件）。AI 初审只写 auditVerdict / auditSummary / auditReportJson，不决定流程走向。',
+         extra:'本实例：reviewer 提交 {decision:"reject", note:"E2E测试：AI判定通过但人工复核发现发票号码需核对，驳回补充材料。"}，推翻了 AI 的 pass。',
+         nextWhy:'人工调用 complete 后，act_ru_task 的任务被完成，挂起的 execution 恢复，沿唯一出边 flowManualToGateway 进入网关；decision=reject 这时才作为流程变量可见。'},
+        {node:'humanGateway', enter:'2026-12-20 14:48:25.799', leave:'2026-12-20 14:48:25.811', dur:12,
+         durHint:'12 毫秒：条件求值失败，选中 default 兜底出边。', flowId:'flowManualToGateway',
+         flowWhy:'manualReview 被 complete 后 execution 从 wait state 恢复，沿唯一出边 flowManualToGateway 前进；这条边无条件。',
+         extra:'本实例求值：${decision == \'approve\'} 用 decision=reject 得到 false；没有其他条件边。',
+         nextWhy:'唯一的条件边不成立，exclusiveGateway 按 BPMN 定义走 default="flowHumanReject" 兜底，到 recordReject。Activiti 规定默认流不能带 conditionExpression，所以这条边在 XML 里确实没有条件。'},
+        {node:'recordReject', enter:'2026-12-20 14:48:25.812', leave:'2026-12-20 14:48:25.897', dur:85,
+         durHint:'85 毫秒：JdbcTemplate 写 ai_audit_result 与 invoice_bill。', flowId:'flowHumanReject',
+         flowWhy:'条件边 ${decision == \'approve\'} 以 decision=reject 求值为 false，exclusiveGateway 的 default="flowHumanReject" 兜底生效，选中这条不带 conditionExpression 的默认流。',
+         extra:'本实例写入：finalVerdict=reject、humanDecision=reject。',
+         nextWhy:'recordReject 是同步 serviceTask，Delegate 的 execute() 返回后自动沿唯一出边 flowRejectEnd 进入 endRejected，流程终止。'},
+        {node:'endRejected', enter:'2026-12-20 14:48:25.897', leave:'2026-12-20 14:48:25.897', dur:0,
+         durHint:'0 毫秒：终止事件，execution 立刻结束。', flowId:'flowRejectEnd',
+         flowWhy:'recordReject 执行完毕沿唯一出边 flowRejectEnd 前进，该边无条件；endRejected 是 endEvent，令牌到此终止。',
+         nextWhy:'已到终点 endRejected，没有出边，也没有下一个节点：AI 判 pass 也没用，人工 decision=reject 经 default 兜底把单据送到了驳回结束。'}
+      ]
+    }
+  };
+
+  /* ================================================================
+     3) 纯逻辑（可在 Node 中直接校验，不依赖 DOM）
+     ================================================================ */
+  function getStep(instKey, i) {
+    var inst = INSTANCES[instKey];
+    return inst && inst.steps[i] ? inst.steps[i] : null;
+  }
+  function getIncomingFlow(instKey, i) {
+    var s = getStep(instKey, i);
+    return s && s.flowId ? EDGE_MAP[s.flowId] : null;
+  }
+  function getVisibleVars(instKey, i) {
+    var inst = INSTANCES[instKey];
+    if (!inst) return [];
+    return VAR_DEFS.map(function (v) {
+      var state = i < v.at ? 'hidden' : (i === v.at ? 'fresh' : 'visible');
+      return {key:v.key, at:v.at, src:v.src, srcText:v.srcText,
+              state:state, value:state === 'hidden' ? null : inst.vars[v.key]};
+    });
+  }
+  function getWalkedEdges(instKey, upTo) {
+    var out = [];
+    for (var i = 1; i <= upTo; i++) {
+      var e = getIncomingFlow(instKey, i);
+      if (e) out.push(e.id);
+    }
+    return out;
+  }
+  function getNodeState(instKey, i, nodeId) {
+    var visited = [];
+    for (var k = 0; k <= i; k++) { var s = getStep(instKey, k); if (s) visited.push(s.node); }
+    if (visited[i] === nodeId) return 'active';
+    if (visited.indexOf(nodeId) >= 0) return 'done';
+    return 'todo';
+  }
+  var API = {
+    NODE_DEFS:NODE_DEFS, NODE_MAP:NODE_MAP, EDGE_DEFS:EDGE_DEFS, EDGE_MAP:EDGE_MAP,
+    NODE_BEHAVIOR:NODE_BEHAVIOR, VAR_DEFS:VAR_DEFS, INSTANCES:INSTANCES,
+    getStep:getStep, getIncomingFlow:getIncomingFlow, getVisibleVars:getVisibleVars,
+    getWalkedEdges:getWalkedEdges, getNodeState:getNodeState
+  };
+  root.FlowReplay = API;
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  if (typeof document === 'undefined') return;
+
+  /* ================================================================
+     4) DOM 渲染
+     ================================================================ */
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) { e.setAttribute(k, String(attrs[k])); });
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function $(id) { return document.getElementById(id); }
+
+  var state = {inst:'pass', step:0, timer:null};
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function buildGraph() {
+    var svg = $('graph');
+    var defs = el('defs');
+    [['arrow-idle','var(--flow)'],['arrow-done','var(--focus)']].forEach(function (m) {
+      var mk = el('marker', {id:m[0], viewBox:'0 0 10 10', refX:9, refY:5, markerWidth:6, markerHeight:6, orient:'auto-start-reverse'});
+      mk.appendChild(el('path', {d:'M 0 0 L 10 5 L 0 10 z', fill:m[1]}));
+      defs.appendChild(mk);
+    });
+    svg.appendChild(defs);
+
+    EDGE_DEFS.forEach(function (e) {
+      var g = el('g', {class:'edge', 'data-edge':e.id, 'data-state':'todo'});
+      g.appendChild(el('polyline', {class:'edge-line', points:e.pts.map(function (p) { return p.join(','); }).join(' ')}));
+      var w = e.id.length * 6.7 + 14;
+      var lg = el('g', {class:'edge-label'});
+      lg.appendChild(el('rect', {x:e.label[0]-w/2, y:e.label[1]-13, width:w, height:18, rx:3}));
+      lg.appendChild(el('text', {x:e.label[0], y:e.label[1], 'text-anchor':'middle'}, e.id));
+      g.appendChild(lg);
+      svg.appendChild(g);
+    });
+
+    NODE_DEFS.forEach(function (n) {
+      var g = el('g', {class:'node', 'data-node':n.id, 'data-kind':n.kind, 'data-state':'todo'});
+      if (n.shape === 'rect') g.appendChild(el('rect', {class:'node-box', x:n.x, y:n.y, width:n.w, height:n.h, rx:5}));
+      else if (n.shape === 'circle') g.appendChild(el('circle', {class:'node-box', cx:n.cx, cy:n.cy, r:n.r}));
+      else {
+        g.appendChild(el('polygon', {class:'node-box', points:[
+          [n.cx,n.cy-n.rr],[n.cx+n.rr,n.cy],[n.cx,n.cy+n.rr],[n.cx-n.rr,n.cy]
+        ].map(function (p) { return p.join(','); }).join(' ')}));
+        g.appendChild(el('line', {class:'gw-mark', x1:n.cx-9, y1:n.cy-9, x2:n.cx+9, y2:n.cy+9}));
+        g.appendChild(el('line', {class:'gw-mark', x1:n.cx-9, y1:n.cy+9, x2:n.cx+9, y2:n.cy-9}));
+      }
+      g.appendChild(el('text', {class:'node-name', x:n.tx, y:n.ly}, n.name));
+      g.appendChild(el('text', {class:'node-id', x:n.tx, y:n.ly+15}, n.id));
+      g.appendChild(el('text', {class:'node-status', x:n.tx, y:n.ly+30}, '未到达'));
+      svg.appendChild(g);
+    });
+
+    var tok = el('g', {id:'tokenDot'});
+    tok.appendChild(el('circle', {class:'tok-out', cx:0, cy:0, r:8}));
+    tok.appendChild(el('circle', {class:'tok-in', cx:0, cy:0, r:3.5}));
+    svg.appendChild(tok);
+  }
+
+  function buildTabs() {
+    var box = $('tabs');
+    ['pass','reject'].forEach(function (k) {
+      var inst = INSTANCES[k];
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'tab'; b.setAttribute('data-inst', k);
+      b.setAttribute('aria-pressed', String(k === state.inst));
+      b.setAttribute('data-kind', inst.kind);
+      b.innerHTML = '<i class="dot" aria-hidden="true"></i>实例 ' + inst.id + ' · ' + inst.label;
+      b.addEventListener('click', function () { selectInstance(k); });
+      box.appendChild(b);
+    });
+  }
+
+  function buildStepButtons() {
+    var box = $('steps');
+    for (var i = 0; i < 6; i++) {
+      (function (idx) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'step-dot'; b.setAttribute('data-step', idx);
+        b.textContent = String(idx + 1);
+        b.setAttribute('aria-label', '跳到第 ' + (idx + 1) + ' 步');
+        b.addEventListener('click', function () { stopPlay(); goTo(idx); });
+        box.appendChild(b);
+      })(i);
+    }
+  }
+
+  function renderHeader() {
+    var inst = INSTANCES[state.inst];
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-inst') === state.inst));
+    });
+    $('meta').innerHTML =
+      '<span class="meta-i">流程实例 ID <b class="mono">' + esc(inst.id) + '</b></span>' +
+      '<span class="meta-i">总耗时 <b>' + esc(inst.totalText) + '</b>（' + inst.totalMs + ' ms）</span>' +
+      '<span class="meta-i">终点结论 <b>' + esc(inst.endText) + '</b></span>' +
+      '<span class="meta-i">节点数 <b>6 步</b></span>';
+    $('evidence').setAttribute('data-kind', inst.kind);
+    $('evidence').innerHTML = inst.evidence;
+  }
+
+  function renderGraph() {
+    var inst = INSTANCES[state.inst], s = getStep(state.inst, state.step);
+    var walked = getWalkedEdges(state.inst, state.step);
+    var activeEdge = s && s.flowId ? s.flowId : null;
+    Array.prototype.forEach.call(document.querySelectorAll('.edge'), function (g) {
+      var id = g.getAttribute('data-edge');
+      var st = id === activeEdge ? 'active' : (walked.indexOf(id) >= 0 ? 'done' : 'todo');
+      g.setAttribute('data-state', st);
+      g.querySelector('.edge-line').setAttribute('marker-end', st === 'todo' ? 'url(#arrow-idle)' : 'url(#arrow-done)');
+    });
+    var pathNodes = inst.steps.map(function (x) { return x.node; });
+    Array.prototype.forEach.call(document.querySelectorAll('.node'), function (g) {
+      var id = g.getAttribute('data-node');
+      var st = getNodeState(state.inst, state.step, id);
+      g.setAttribute('data-state', st);
+      var label = st === 'active' ? '令牌在此' : (st === 'done' ? '已走过' : (pathNodes.indexOf(id) >= 0 ? '未到达' : '本实例未经过'));
+      g.querySelector('.node-status').textContent = label;
+    });
+    var n = NODE_MAP[s.node];
+    var topY = n.shape === 'rect' ? n.y : (n.shape === 'diamond' ? n.cy - n.rr : n.cy - n.r);
+    $('tokenDot').setAttribute('transform', 'translate(' + n.tx + ',' + (topY - 13) + ')');
+  }
+
+  function renderDetail() {
+    var inst = INSTANCES[state.inst], s = getStep(state.inst, state.step);
+    var n = NODE_MAP[s.node], b = NODE_BEHAVIOR[s.node], e = getIncomingFlow(state.inst, state.step);
+    var i = state.step;
+    $('stepCount').textContent = '第 ' + (i+1) + ' / 6 步';
+    $('stepLabel').textContent = '第 ' + (i+1) + ' / 6 步';
+
+    var html = '';
+    html += '<table class="kv"><tbody>';
+    html += '<tr><th>当前节点 ID</th><td><span class="mono">' + esc(n.id) + '</span> <span class="badge ' + n.kind + '">' + esc(n.type) + '</span></td></tr>';
+    html += '<tr><th>节点名称</th><td><b>' + esc(n.name) + '</b></td></tr>';
+    html += '<tr><th>办理人</th><td>' + (n.id === 'manualReview' ? '<span class="mono">reviewer</span>（activiti:assignee）' : '—（引擎自动执行，无办理人）') + '</td></tr>';
+    html += '<tr><th>进入时间</th><td class="mono">' + esc(s.enter) + '</td></tr>';
+    html += '<tr><th>离开时间</th><td class="mono">' + esc(s.leave) + (inst.leaveIsDerived ? ' <span class="badge plain">按 进入+停留 推算</span>' : '') + '</td></tr>';
+    html += '<tr><th>停留毫秒</th><td class="num"><b>' + s.dur + ' ms</b><br><span class="dur-hint">' + esc(s.durHint) + '</span></td></tr>';
+    html += '</tbody></table>';
+
+    html += '<div class="block"><div class="block-t">上一步 → 这一步走的是哪条 sequenceFlow</div>';
+    if (!e) {
+      html += '<p>无（这是第 1 步）：execution 由引擎直接创建并指向 startEvent，尚未 take 任何 sequenceFlow。</p>';
+    } else {
+      var cb = e.cond === 'condition' ? '<span class="badge cond">带条件</span>'
+             : (e.cond === 'default' ? '<span class="badge default">default 兜底</span>' : '<span class="badge plain">无条件</span>');
+      html += '<p><span class="code">' + esc(e.id) + '</span> ' + cb + '<br>';
+      html += '<span class="mono" style="font-size:11px">' + esc(e.from) + ' → ' + esc(e.to) + '</span>';
+      if (e.expr) html += ' · 条件 <span class="code">' + esc(e.expr) + '</span>';
+      html += '</p>';
+      html += '<p><b>为什么能走这条边：</b>' + esc(s.flowWhy) + '</p>';
+    }
+    html += '</div>';
+
+    html += '<div class="block"><div class="block-t">这一步谁触发了什么 <span class="section-tag">' + esc(b.trigger) + '</span></div>';
+    html += '<ul class="act-list">';
+    html += '<li><b>内部动作</b><span>' + esc(b.internal) + '</span></li>';
+    html += '<li><b>外部调用</b><span>' + esc(b.external) + '</span></li>';
+    html += '<li><b>类 / 配置</b><span class="mono" style="font-size:11px">' + esc(b.cls) + '</span></li>';
+    if (s.extra) html += '<li><b>本实例</b><span>' + esc(s.extra) + '</span></li>';
+    html += '</ul></div>';
+    $('detail').innerHTML = html;
+  }
+
+  function renderVars() {
+    var rows = getVisibleVars(state.inst, state.step);
+    var label = {hidden:'尚未写入', visible:'已写入', fresh:'本步出现'};
+    var html = '<table class="vars"><thead><tr><th>变量名</th><th>当前值</th><th>状态</th></tr></thead><tbody>';
+    rows.forEach(function (v) {
+      html += '<tr data-state="' + v.state + '">';
+      html += '<td><span class="v-name">' + esc(v.key) + '</span><br><span class="v-src">' + esc(v.srcText) + '</span></td>';
+      html += '<td class="v-val">' + (v.state === 'hidden' ? '—' : esc(v.value)) + '</td>';
+      html += '<td><span class="v-state ' + v.state + '">' + label[v.state] + '</span></td>';
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    var visible = rows.filter(function (v) { return v.state !== 'hidden'; }).length;
+    html += '<div class="var-note">当前可见 ' + visible + ' / 6 个变量。变量不是一开始就有的：aiReview 返回后才有 auditVerdict/auditSummary，manualReview 被 complete 后才有 decision/note，RecordResultDelegate 写库后才有 finalVerdict/humanDecision。值均取自 act_hi_varinst 真实记录。</div>';
+    $('vars').innerHTML = html;
+  }
+
+  function renderWhy() {
+    var s = getStep(state.inst, state.step);
+    $('whyText').textContent = s.nextWhy;
+  }
+
+  function renderControls() {
+    $('prevBtn').disabled = state.step === 0;
+    $('nextBtn').disabled = state.step === 5;
+    Array.prototype.forEach.call(document.querySelectorAll('.step-dot'), function (b) {
+      var i = Number(b.getAttribute('data-step'));
+      b.setAttribute('data-state', i === state.step ? 'active' : (i < state.step ? 'done' : 'todo'));
+      if (i === state.step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    });
+    $('playBtn').setAttribute('aria-pressed', String(!!state.timer));
+    $('playBtn').textContent = state.timer ? '暂停播放' : '自动播放';
+  }
+
+  function announce() {
+    var s = getStep(state.inst, state.step), n = NODE_MAP[s.node], e = getIncomingFlow(state.inst, state.step);
+    $('live').textContent = '第 ' + (state.step+1) + ' 步，共 6 步。当前节点 ' + n.name + ' ' + n.id +
+      '，停留 ' + s.dur + ' 毫秒。' + (e ? '进入本节点走的是 ' + e.id + '。' : '流程刚开始。');
+  }
+
+  function render() {
+    renderHeader(); renderGraph(); renderDetail(); renderVars(); renderWhy(); renderControls(); announce();
+  }
+
+  function goTo(i) {
+    state.step = Math.max(0, Math.min(5, i));
+    render();
+  }
+  function stopPlay() {
+    if (state.timer) { clearInterval(state.timer); state.timer = null; renderControls(); }
+  }
+  function selectInstance(k) {
+    stopPlay(); state.inst = k; state.step = 0; render();
+  }
+  function togglePlay() {
+    if (state.timer) { stopPlay(); return; }
+    if (state.step === 5) goTo(0);
+    state.timer = setInterval(function () {
+      if (state.step >= 5) { stopPlay(); return; }
+      goTo(state.step + 1);
+      if (state.step === 5) stopPlay();
+    }, 900);
+    renderControls();
+  }
+
+  function boot() {
+    buildGraph(); buildTabs(); buildStepButtons();
+    $('prevBtn').addEventListener('click', function () { stopPlay(); goTo(state.step - 1); });
+    $('nextBtn').addEventListener('click', function () { stopPlay(); goTo(state.step + 1); });
+    $('playBtn').addEventListener('click', togglePlay);
+    $('resetBtn').addEventListener('click', function () { stopPlay(); goTo(0); });
+    $('themeBtn').addEventListener('click', function () {
+      var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+      this.textContent = dark ? '切换深色' : '切换浅色';
+      this.setAttribute('aria-pressed', String(!dark));
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      if (ev.key === 'ArrowLeft') { ev.preventDefault(); stopPlay(); goTo(state.step - 1); }
+      else if (ev.key === 'ArrowRight') { ev.preventDefault(); stopPlay(); goTo(state.step + 1); }
+    });
+    if (reduceMotion) {
+      $('playBtn').disabled = true;
+      $('playBtn').title = '系统已开启「减少动态效果」，自动播放停用，请用方向键逐步查看';
+      $('ctrlNote').innerHTML = '键盘：<span class="kbd">←</span> 上一步 / <span class="kbd">→</span> 下一步。系统已开启「减少动态效果」：过渡动效已关闭，自动播放停用，请用方向键逐步查看。';
+    }
+    render();
+  }
+  boot();
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+</body>
+</html>

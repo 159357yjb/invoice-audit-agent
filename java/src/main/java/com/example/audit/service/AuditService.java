@@ -135,6 +135,31 @@ public class AuditService {
         return client.get("/api/workflow/runs/" + runId, requestId);
     }
 
+    /** 制度文档清单（RAG 语料目录）。 */
+    public Object docs(String requestId) {
+        return client.get("/api/docs", requestId);
+    }
+
+    /** 读取单个制度文档全文。 */
+    public Object doc(String name, String requestId) {
+        return client.get("/api/docs/" + name, requestId);
+    }
+
+    /** 新建或覆盖制度文档；Python 侧落盘后立即重建向量索引。 */
+    public Object saveDoc(Map<String, Object> payload, String requestId) {
+        return client.post("/api/docs", payload, requestId);
+    }
+
+    /** 删除制度文档；Python 侧落盘后立即重建向量索引。 */
+    public Object deleteDoc(Map<String, Object> payload, String requestId) {
+        return client.post("/api/docs/delete", payload, requestId);
+    }
+
+    /** 手动触发向量索引重建（文档被外部直接改盘时使用）。 */
+    public Object rebuildDocs(String requestId) {
+        return client.post("/api/docs/rebuild", new LinkedHashMap<String, Object>(), requestId);
+    }
+
     /**
      * Deterministic fallback: never invent a pass/reject conclusion when the
      * AI service is unavailable. Escalate to a human instead.

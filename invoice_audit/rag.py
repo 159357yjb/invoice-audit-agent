@@ -1,22 +1,13 @@
 """检索增强层（RAG）：制度文档 → 切片 → 向量 → 检索 → 带引用的答案。
 
-【两种后端，同一套对外接口】
-    local（默认）   零依赖手写实现：split_document + LocalEmbedder/RemoteEmbedder
-                    + VectorStore 手写余弦检索。见下方各节说明。
-    langgraph       可选后端，需 ``pip install -e ".[langgraph]"``，
-                    用 LangChain 的 MarkdownHeaderTextSplitter +
-                    RecursiveCharacterTextSplitter 切片、InMemoryVectorStore
-                    建索引、Retriever 检索、LCEL 链生成答案，
-                    并用 LangGraph 的 StateGraph 编排「检索 → 命中判定 → 生成」。
-                    通过 INVOICE_RAG_BACKEND=langgraph 或 RAGEngine(backend=...)
-                    启用；未安装依赖时本文件仍能正常导入，行为与原来完全一致。
-    两种后端都返回同样的 answer/sources/mode/embedder 结构，
-    所以 webapp.py、workflow.py、前端一行都不用改。
-    LangGraph 版把项目自己的 OpenAI 兼容 HTTP 客户端包成 LangChain 的
-    Embeddings / Runnable，是为了保留「对话端点与向量端点分开配置」和
-    无密钥离线降级这两条已验证的能力。
+【LangChain / LangGraph 实现】
+    切片用 LangChain 的 MarkdownHeaderTextSplitter + RecursiveCharacterTextSplitter，
+    索引用 InMemoryVectorStore，检索用 Retriever，生成用 LCEL 链，
+    并用 LangGraph 的 StateGraph 编排「检索 → 命中判定 → 生成」。
+    项目自己的 embedder 经 CompatEmbeddings 适配成 LangChain 的 Embeddings，
+    保留「对话端点与向量端点分开配置」和远程失败时本地哈希降级的能力。
 
-【一条完整的数据流（local 后端）】
+【一条完整的数据流】
     data/docs/*.md（4 篇合成制度范文，可用 INVOICE_DOC_DIR 指向外部真实文档）
         │ split_document()：按 Markdown 标题分节，长段落再按 260 字滑窗切
         ▼
@@ -63,6 +54,7 @@ import math
 import os
 import re
 import sys
+import time
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -93,6 +85,29 @@ except ImportError:  # pragma: no cover - 取决于是否安装可选依赖
 ROOT = Path(__file__).resolve().parent.parent
 DOC_DIR = ROOT / "data" / "docs"
 LOCAL_DIM = 256
+
+_RAG_DEBUG = os.getenv("INVOICE_RAG_DEBUG", "1").strip().lower() not in ("0", "false", "no")
+
+# 命中闸门：相似度低于此值的片段直接丢弃，不再喂给模型硬套。
+# 本地哈希向量的相关片段集中在 0.36~0.45，完全无关的问题只有 0.32~0.35，
+# 两者挨得很近。默认取 0.36：能挡住 0.3x 的沾边命中，又尽量不误杀正常提问。
+# 调高会更严但可能误杀（0.4 时"什么是重复报销"就被挡），按需权衡。
+# 运行时读取环境变量，便于在 IDEA 改数字后重启生效、也便于测试单独覆盖。
+_RAG_MIN_SCORE_DEFAULT = "0.36"
+
+
+def current_min_score() -> float:
+    return float(os.getenv("INVOICE_RAG_MIN_SCORE", _RAG_MIN_SCORE_DEFAULT))
+
+
+def rag_log(message: str) -> None:
+    """RAG 调试日志：页面提一个问题，控制台留下这次检索的完整痕迹。
+
+    默认开启（IDEA / 终端直接可见）；设 INVOICE_RAG_DEBUG=0 关闭。
+    print + flush 保证 IDEA 控制台实时输出，不缓冲。
+    """
+    if _RAG_DEBUG:
+        print("[RAG %s] %s" % (time.strftime("%H:%M:%S"), message), flush=True)
 
 
 def default_doc_dir() -> Path:
@@ -282,47 +297,6 @@ def split_document(doc_id: str, title: str, text: str, max_chars: int = 260) -> 
     return chunks
 
 
-class VectorStore:
-    """内存向量库：文档切片建索引，查询时按余弦相似度取 top-k。"""
-
-    def __init__(self, embedder: Any) -> None:
-        self.embedder = embedder
-        self.chunks: List[Chunk] = []
-
-    def build_from_dir(self, doc_dir: Optional[Path] = None) -> int:
-        doc_dir = Path(doc_dir) if doc_dir else default_doc_dir()
-        self.chunks = []
-        files = sorted(doc_dir.glob("*.md"))
-        for path in files:
-            title = path.stem.replace("_", " ")
-            for chunk in split_document(path.stem, title, path.read_text(encoding="utf-8")):
-                # 条款标题重复两次，提高标题词在检索中的权重
-                chunk.vector = self.embedder.embed((chunk.section + " ") * 2 + chunk.text)
-                self.chunks.append(chunk)
-        if not self.chunks:
-            # 配错 INVOICE_DOC_DIR 或文档格式不兼容时，不能让知识库静默变空
-            print(
-                "[invoice_audit] 警告：语料目录 %s 未建立任何索引片段（.md 文件 %d 个），"
-                "请检查目录与文档正文。" % (doc_dir, len(files)),
-                file=sys.stderr,
-            )
-        return len(self.chunks)
-
-    def search(self, query: str, top_k: int = 3) -> List[Dict[str, Any]]:
-        """把问题向量化，与全部切片算余弦相似度，返回得分最高的 top_k 条。
-
-        得分相同的按 chunk_id 排序，保证结果稳定；score<=0 的直接丢弃。
-        返回项里带着 chunk_id / doc_id / title / section / text，
-        所以答案能逐条回溯到原文 —— 这是「引用溯源」的基础。
-        索引只在内存里，没有持久化、没有 rerank、没有混合检索。
-        """
-        query_vector = self.embedder.embed(query)
-        scored = [(cosine(query_vector, chunk.vector), chunk) for chunk in self.chunks]
-        scored.sort(key=lambda item: (-item[0], item[1].chunk_id))
-        return [
-            dict(score=round(score, 4), **chunk.to_dict())
-            for score, chunk in scored[:top_k] if score > 0
-        ]
 
 
 _ANSWER_PROMPT = """你是企业制度助手。只依据下面提供的资料回答问题，不要编造。
@@ -512,9 +486,10 @@ class LangChainVectorStore:
             return []
         pairs = self.store.similarity_search_with_score(query, k=top_k)
         keys = ("chunk_id", "doc_id", "title", "section", "text")
+        min_score = current_min_score()  # 运行时读取，IDEA 改环境变量重启即生效
         return [
             dict(score=round(float(score), 4), **{key: doc.metadata[key] for key in keys})
-            for doc, score in pairs if score > 0
+            for doc, score in pairs if score >= min_score
         ]
 
 
@@ -558,7 +533,18 @@ def build_rag_graph(engine: Any) -> Any:
     chain = build_answer_chain()
 
     def retrieve_node(state: RAGState) -> Dict[str, Any]:
-        return {"hits": engine.retrieve(state["question"], 3)}
+        import time as _time
+        _started = _time.time()
+        rag_log("收到提问：%r（use_llm=%s）" % (state["question"], state.get("use_llm")))
+        hits = engine.retrieve(state["question"], 3)
+        if hits:
+            rag_log("检索命中 %d 片：" % len(hits))
+            for item in hits:
+                rag_log("  %.4f  %-22s %s" % (item["score"], item["chunk_id"], item["section"]))
+        else:
+            rag_log("检索 0 命中 → 走 no-hit 拒答分支")
+        rag_log("检索耗时 %.0fms" % ((_time.time() - _started) * 1000))
+        return {"hits": hits}
 
     def route_after_retrieve(state: RAGState) -> str:
         # 条件边是 LangGraph 相对「写死 if/else」最直观的价值：
@@ -613,27 +599,17 @@ def build_rag_graph(engine: Any) -> Any:
 class RAGEngine:
     """对外提供检索与问答，审核节点与问答接口共用同一份索引。
 
-    backend="local"     默认，零依赖手写实现（原有行为与测试基线）；
-    backend="langgraph" 走 LangChain 组件 + LangGraph 状态图。
-    也可用环境变量 INVOICE_RAG_BACKEND 全局切换。
+    LangChain 组件 + LangGraph 状态图实现，对外接口不变。
     """
 
     def __init__(
         self,
         doc_dir: Optional[Path] = None,
         use_llm: bool = False,
-        backend: Optional[str] = None,
     ) -> None:
         self.doc_dir = Path(doc_dir) if doc_dir else default_doc_dir()
-        # 后端选择：显式参数 > 环境变量 > 默认 local（保持零依赖基线）。
-        self.backend = (
-            backend or os.getenv("INVOICE_RAG_BACKEND", "local")
-        ).strip().lower()
-        if self.backend not in ("local", "langgraph"):
-            raise ValueError(
-                "INVOICE_RAG_BACKEND 只支持 local / langgraph，收到 %r" % self.backend
-            )
-        if self.backend == "langgraph" and not LANGGRAPH_AVAILABLE:
+        self.backend = "langgraph"
+        if not LANGGRAPH_AVAILABLE:
             raise RuntimeError(
                 'LangGraph 后端需要可选依赖：pip install -e ".[langgraph]"'
             )
@@ -645,12 +621,9 @@ class RAGEngine:
         self.graph: Any = None
         # 建索引最多两轮：任一切片 embed 失败就整体换 LocalEmbedder 重建，
         # 并把 fallback 置 True（mode 显示 local-fallback），保证知识库不会
-        # 因为模型服务抖动而静默变空。两种后端都遵守这个约定。
+        # 因为模型服务抖动而静默变空。
         for attempt in range(2):
-            self.store: Any = (
-                LangChainVectorStore(CompatEmbeddings(self.embedder))
-                if self.backend == "langgraph" else VectorStore(self.embedder)
-            )
+            self.store: Any = LangChainVectorStore(CompatEmbeddings(self.embedder))
             try:
                 self.store.build_from_dir(self.doc_dir)
                 break
@@ -659,8 +632,7 @@ class RAGEngine:
                     raise
                 self.embedder = LocalEmbedder()
                 self.fallback = True
-        if self.backend == "langgraph":
-            self.graph = build_rag_graph(self)
+        self.graph = build_rag_graph(self)
 
     @property
     def mode(self) -> str:
@@ -671,8 +643,38 @@ class RAGEngine:
     def chunk_count(self) -> int:
         return len(self.store.chunks)
 
+    def rebuild(self) -> int:
+        """制度文档变化后重新读盘建索引；远程向量化不可用时回退本地哈希。
+
+        与构造函数的两轮降级逻辑保持一致：远程 embedding 服务抖动或
+        配额耗尽时，不把知识库静默变空，而是换 LocalEmbedder 重建并把
+        fallback 置 True（mode 显示 local-fallback），问答与检索照常可用。
+        """
+        try:
+            self.store.build_from_dir(self.doc_dir)
+        except EmbeddingUnavailable:
+            if isinstance(self.embedder, LocalEmbedder):
+                raise
+            self.embedder = LocalEmbedder()
+            self.fallback = True
+            self.store = LangChainVectorStore(CompatEmbeddings(self.embedder))
+            self.store.build_from_dir(self.doc_dir)
+        return self.chunk_count()
+
     def retrieve(self, query: str, top_k: int = 3) -> List[Dict[str, Any]]:
-        return self.store.search(query, top_k)
+        """检索 Top-K 片段；远程向量化失败时自动降级到本地哈希。
+
+        运行中 embedding 服务挂掉不应让问答/审核直接 500：
+        第一次失败就换 LocalEmbedder 并重建索引（与 rebuild() 一致），
+        之后所有查询都走本地向量，mode 变为 local-fallback 留痕。
+        """
+        try:
+            return self.store.search(query, top_k)
+        except EmbeddingUnavailable:
+            if isinstance(self.embedder, LocalEmbedder):
+                raise
+            self.rebuild()
+            return self.store.search(query, top_k)
 
     def answer(self, question: str, use_llm: bool = False) -> Dict[str, Any]:
         """RAG 问答：先检索 Top-3，再决定「生成」还是「摘原文」。
@@ -685,40 +687,12 @@ class RAGEngine:
         无论哪种模式都返回 sources 原文片段（带 chunk_id 与 score），
         页面可以把答案与依据逐条对照，避免「模型说了算」。
 
-        langgraph 后端改由 StateGraph 走同样的四个分支：
-        retrieve →（有命中？）generate / no_hit，节点里再决定
-        llm / extractive / extractive-fallback。返回体字段完全一致，
-        所以 /api/rag/ask 的契约不变。
+        StateGraph 走同样的四个分支：retrieve →（有命中？）generate / no_hit，
+        节点里再决定 llm / extractive / extractive-fallback。
         """
-        if self.backend == "langgraph":
-            state = self.graph.invoke({"question": question, "use_llm": use_llm})
-            keys = ("answer", "sources", "mode", "embedder", "note")
-            return {key: state[key] for key in keys if key in state}
-
-        hits = self.retrieve(question, 3)
-        if not hits:
-            return {
-                "answer": "知识库中没有检索到相关条款，建议转人工确认。",
-                "sources": [], "mode": "no-hit", "embedder": self.mode,
-            }
-        context = "\n\n".join(
-            "[%s] %s · %s\n%s" % (item["chunk_id"], item["title"], item["section"], item["text"])
-            for item in hits
-        )
-        if use_llm:
-            try:
-                answer = chat_completion(_ANSWER_PROMPT + context + "\n\n问题：" + question)
-                return {"answer": answer, "sources": hits, "mode": "llm", "embedder": self.mode}
-            except EmbeddingUnavailable as exc:
-                return {
-                    "answer": self._extractive(hits),
-                    "sources": hits, "mode": "extractive-fallback",
-                    "embedder": self.mode, "note": str(exc),
-                }
-        return {
-            "answer": self._extractive(hits),
-            "sources": hits, "mode": "extractive", "embedder": self.mode,
-        }
+        state = self.graph.invoke({"question": question, "use_llm": use_llm})
+        keys = ("answer", "sources", "mode", "embedder", "note")
+        return {key: state[key] for key in keys if key in state}
 
     @staticmethod
     def _extractive(hits: List[Dict[str, Any]]) -> str:

@@ -256,8 +256,151 @@
       '</div></div></div>'
   };
 
+  var DocsPanel = {
+    emits: ['toast', 'log'],
+    setup: function (props, ctx) {
+      var docs = ref([]);
+      var docDir = ref('');
+      var chunks = ref(null);
+      var currentName = ref('');
+      var editName = ref('');
+      var editContent = ref('');
+      var dirty = ref(false);
+      var busy = ref(false);
+      var isNew = ref(false);
+
+      async function loadDocs() {
+        try {
+          var json = await api('/api/docs');
+          docs.value = (json.data && json.data.docs) || [];
+          docDir.value = (json.data && json.data.dir) || '';
+        } catch (e) {
+          ctx.emit('toast', '制度清单加载失败：' + e.message, true);
+        }
+      }
+
+      async function openDoc(doc) {
+        if (dirty.value && !window.confirm('当前文档有未保存修改，放弃并打开「' + doc.name + '」？')) return;
+        busy.value = true;
+        try {
+          var json = await api('/api/docs/' + encodeURIComponent(doc.name));
+          currentName.value = doc.name;
+          editName.value = doc.name.replace(/\.md$/, '');
+          editContent.value = (json.data && json.data.content) || '';
+          dirty.value = false;
+          isNew.value = false;
+        } catch (e) {
+          ctx.emit('toast', '读取失败：' + e.message, true);
+        } finally { busy.value = false; }
+      }
+
+      function newDoc() {
+        if (dirty.value && !window.confirm('当前文档有未保存修改，放弃并新建？')) return;
+        currentName.value = '';
+        editName.value = '';
+        editContent.value = '';
+        dirty.value = false;
+        isNew.value = true;
+      }
+
+      function markDirty() { dirty.value = true; }
+
+      async function saveDoc() {
+        var name = editName.value.trim();
+        if (!name) { ctx.emit('toast', '请填写文档名', true); return; }
+        if (!editContent.value.trim()) { ctx.emit('toast', '文档内容不能为空', true); return; }
+        if (window.confirm('保存后 AI 将立即用新内容重建制度索引（约数秒），继续？')) {
+          busy.value = true;
+          try {
+            var json = await api('/api/docs', { name: name, content: editContent.value });
+            chunks.value = json.data && json.data.chunks;
+            dirty.value = false;
+            isNew.value = false;
+            currentName.value = (json.data && json.data.name) || name;
+            await loadDocs();
+            ctx.emit('log', '制度库', '保存 ' + currentName.value, 'chunks ' + (chunks.value == null ? '?' : chunks.value));
+            ctx.emit('toast', '已保存并重建索引 · ' + (chunks.value == null ? '?' : chunks.value) + ' 切片');
+          } catch (e) {
+            ctx.emit('toast', '保存失败：' + e.message, true);
+          } finally { busy.value = false; }
+        }
+      }
+
+      async function removeDoc() {
+        if (!currentName.value || isNew.value) return;
+        if (!window.confirm('确定删除「' + currentName.value + '」？删除后立即从制度知识库移除。')) return;
+        busy.value = true;
+        try {
+          var json = await api('/api/docs/delete', { name: currentName.value });
+          chunks.value = json.data && json.data.chunks;
+          ctx.emit('log', '制度库', '删除 ' + currentName.value, 'ok');
+          ctx.emit('toast', '已删除并重建索引');
+          currentName.value = '';
+          editName.value = '';
+          editContent.value = '';
+          dirty.value = false;
+          isNew.value = false;
+          await loadDocs();
+        } catch (e) {
+          ctx.emit('toast', '删除失败：' + e.message, true);
+        } finally { busy.value = false; }
+      }
+
+      async function rebuild() {
+        busy.value = true;
+        try {
+          var json = await api('/api/docs/rebuild', {});
+          chunks.value = json.data && json.data.chunks;
+          ctx.emit('log', '制度库', '重建索引', 'chunks ' + (chunks.value == null ? '?' : chunks.value));
+          ctx.emit('toast', '索引重建完成 · ' + (chunks.value == null ? '?' : chunks.value) + ' 切片');
+        } catch (e) {
+          ctx.emit('toast', '重建失败：' + e.message, true);
+        } finally { busy.value = false; }
+      }
+
+      (function init() {
+        loadDocs().then(function () {
+          if (docs.value.length) openDoc(docs.value[0]);
+        });
+      })();
+
+      return {
+        docs: docs, docDir: docDir, chunks: chunks, currentName: currentName,
+        editName: editName, editContent: editContent, dirty: dirty, busy: busy, isNew: isNew,
+        openDoc: openDoc, newDoc: newDoc, saveDoc: saveDoc, removeDoc: removeDoc,
+        rebuild: rebuild, markDirty: markDirty, loadDocs: loadDocs
+      };
+    },
+    template:
+      '<div class="grid g2" style="grid-template-columns:280px 1fr;align-items:start">' +
+      '<div class="card"><div class="card-head"><h2>制度文档</h2><span class="sub">{{ docs.length }} 篇</span></div>' +
+      '<div class="card-body" style="padding:8px">' +
+      '<button class="btn sm" style="width:100%" @click="newDoc">＋ 新建制度</button>' +
+      '<div class="doc-item" v-for="d in docs" :key="d.name" :class="{active: currentName === d.name && !isNew}" @click="openDoc(d)">' +
+      '<b>{{ d.title }}</b><small class="mono">{{ d.updated }} · {{ d.size }} B</small></div>' +
+      '<p class="mini-note" style="margin-top:8px">目录：<span class="mono" style="font-size:10px">{{ docDir }}</span></p>' +
+      '<div class="stat-line" v-if="chunks !== null"><span>向量索引切片</span><b>{{ chunks }}</b></div>' +
+      '<button class="btn sm" style="width:100%;margin-top:6px" :disabled="busy" @click="rebuild">↻ 手动重建索引</button>' +
+      '<p class="mini-note">文档被外部工具直接修改后，可点此强制让知识库与磁盘重新同步。</p>' +
+      '</div></div>' +
+      '<div class="card"><div class="card-head"><h2>{{ isNew ? "新建制度文档" : (currentName || "选择左侧文档") }}</h2>' +
+      '<span class="sub">{{ dirty ? "有未保存修改" : "Markdown" }}</span></div>' +
+      '<div class="card-body">' +
+      '<div style="display:flex;gap:8px;margin-bottom:8px">' +
+      '<input class="ctl" style="flex:1" v-model="editName" placeholder="文档名，如 overtime_meal_rule" @input="markDirty">' +
+      '<span class="tag plain mono" style="align-self:center">.md</span></div>' +
+      '<textarea class="ctl doc-editor" v-model="editContent" placeholder="# 制度标题&#10;&#10;正文写入具体条款，RAG 会按 ~260 字切片入库…" @input="markDirty"></textarea>' +
+      '<div style="display:flex;gap:8px;margin-top:10px">' +
+      '<button class="btn primary" :disabled="busy" @click="saveDoc">{{ busy ? "处理中…" : "保存并重建索引" }}</button>' +
+      '<button class="btn" :disabled="busy || !currentName || isNew" @click="removeDoc">删除文档</button>' +
+      '<button class="btn" :disabled="busy || !currentName || isNew" @click="openDoc({name: currentName})">放弃修改</button>' +
+      '</div>' +
+      '<p class="mini-note">保存 / 删除后 Python 服务会立即重建向量索引，正在进行的审批流程实例与查重指纹不受影响；未启动的流程首次运行时自动加载新制度。</p>' +
+      '</div></div></div>'
+  };
+
   var App = {
-    components: { 'invoice-table': InvoiceTable, 'detail-drawer': DetailDrawer, 'ai-panel': AiPanel },
+    components: { 'invoice-table': InvoiceTable, 'detail-drawer': DetailDrawer, 'ai-panel': AiPanel, 'docs-panel': DocsPanel },
     setup: function () {
       var view = ref('dashboard');
       var health = ref(null);
@@ -281,6 +424,7 @@
         { id: 'dashboard', name: '工作台概览', icon: '▦' },
         { id: 'invoices', name: '费用单据审核', icon: '▤' },
         { id: 'ai', name: 'AI 能力中心', icon: '◇' },
+        { id: 'docs', name: '制度库管理', icon: '▣' },
         { id: 'system', name: '接口与链路', icon: '⚙' }
       ];
 
@@ -481,6 +625,8 @@
       '<div class="card-body"><div class="route-row"><span class="tag pass">通过</span><span>无 block 且无 warn 命中</span><b>自动放行</b></div>' +
       '<div class="route-row"><span class="tag review">转人工复核</span><span>命中 warn 级规则，或 AI 服务降级</span><b>暂停等待审批</b></div>' +
       '<div class="route-row"><span class="tag reject">拒绝报销</span><span>命中 block 级规则</span><b>退回经办人</b></div></div></div></div>' +
+
+      '<div v-if="view === \'docs\'"><docs-panel @toast="toast" @log="log"></docs-panel></div>' +
 
       '<div v-if="view === \'system\'"><div class="grid g2">' +
       '<div class="card"><div class="card-head"><h2>Java 网关</h2><span class="sub">Spring Boot 2.5.14 / Java 8</span></div>' +

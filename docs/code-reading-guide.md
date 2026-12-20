@@ -132,7 +132,7 @@ split_document → LocalEmbedder.embed → VectorStore.search → RAGEngine.answ
 | `INVOICE_WORKFLOW_BACKEND` | `local` | `local` 或 `langgraph` |
 | `INVOICE_RAG_BACKEND` | `local` | `local` 或 `langgraph` |
 | `INVOICE_DEFAULT_AI_MODE` | 空 | `1` 启动即 AI 抽取 |
-| `INVOICE_BUSINESS_CALLBACK_URL` | 空 | 配置后回写真实/模拟业务系统 |
+| `INVOICE_BUSINESS_CALLBACK_URL` | 空（内存 sink） | 配置后回写真实业务系统接收接口 |
 
 最小启动命令：
 

@@ -144,7 +144,7 @@ AI 服务最后一个 `callback` 节点会 POST 到 `INVOICE_BUSINESS_CALLBACK_U
 }
 ```
 
-业务系统侧只需提供一个接收接口，返回 `{"status":"accepted"}` 即可；形状见 [`adapters/README.md`](../adapters/README.md)。本地开发可用 `python adapters/mock_business_system.py` 起一个合成数据的替身。
+业务系统侧只需提供一个接收接口，返回 `{"status":"accepted"}` 即可；形状见 [`adapters/README.md`](../adapters/README.md)。
 
 也可以不启用回写，完全依赖 `ServiceTask` 的同步返回值——两种方式二选一，避免重复落库。
 

@@ -47,6 +47,7 @@ public class ActivitiConfig {
         if (existing == null) {
             repository.createDeployment()
                     .addClasspathResource("processes/expense-approval.bpmn20.xml")
+                    .disableSchemaValidation()
                     .deploy();
             log.info("Deployed expenseApproval BPMN process");
         }

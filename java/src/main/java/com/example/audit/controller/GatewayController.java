@@ -133,6 +133,68 @@ public class GatewayController {
         }, null);
     }
 
+    // ---------------------- 制度库管理（RAG 语料） ----------------------
+
+    @GetMapping("/docs")
+    public Map<String, Object> docs(HttpServletRequest request) {
+        final String rid = requestId(request);
+        return invoke(rid, new Supplier<Object>() {
+            @Override
+            public Object get() {
+                return service.docs(rid);
+            }
+        }, null);
+    }
+
+    @GetMapping("/docs/{name}")
+    public Map<String, Object> docDetail(@PathVariable("name") String name,
+                                         HttpServletRequest request) {
+        final String rid = requestId(request);
+        return invoke(rid, new Supplier<Object>() {
+            @Override
+            public Object get() {
+                return service.doc(name, rid);
+            }
+        }, null);
+    }
+
+    @PostMapping("/docs")
+    public Map<String, Object> saveDoc(@RequestBody(required = false) Map<String, Object> payload,
+                                       HttpServletRequest request) {
+        final String rid = requestId(request);
+        final Map<String, Object> body = bodyOrEmpty(payload);
+        return invoke(rid, new Supplier<Object>() {
+            @Override
+            public Object get() {
+                return service.saveDoc(body, rid);
+            }
+        }, null);
+    }
+
+    @PostMapping("/docs/delete")
+    public Map<String, Object> deleteDoc(@RequestBody(required = false) Map<String, Object> payload,
+                                         HttpServletRequest request) {
+        final String rid = requestId(request);
+        final Map<String, Object> body = bodyOrEmpty(payload);
+        return invoke(rid, new Supplier<Object>() {
+            @Override
+            public Object get() {
+                return service.deleteDoc(body, rid);
+            }
+        }, null);
+    }
+
+    @PostMapping("/docs/rebuild")
+    public Map<String, Object> rebuildDocs(HttpServletRequest request) {
+        final String rid = requestId(request);
+        return invoke(rid, new Supplier<Object>() {
+            @Override
+            public Object get() {
+                return service.rebuildDocs(rid);
+            }
+        }, null);
+    }
+
     private Map<String, Object> invoke(String rid, Supplier<Object> action, Supplier<Object> fallback) {
         try {
             return ApiResult.ok(action.get(), rid).toMap();
