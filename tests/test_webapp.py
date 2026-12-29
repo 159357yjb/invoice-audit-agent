@@ -85,7 +85,9 @@ class WebAppTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(content_type, "text/html")
         self.assertIn(b"invoice-audit-agent", body)
-        self.assertIn(b"BEGIN DEMO DATA", body)
+        # 首页已切换为 web/vue/index.html（新版控制台），不再内置 BEGIN DEMO DATA 假数据；
+        # 断言新版页面真实存在的锚点：BPMN 设计器 vendor 依赖与两级审批节点。
+        self.assertIn(b"vendor/bpmn/bpmn-modeler", body)
 
     def test_audit_normal(self):
         status, report = self.post("/api/audit", {

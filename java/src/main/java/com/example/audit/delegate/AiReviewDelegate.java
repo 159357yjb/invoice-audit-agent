@@ -20,11 +20,17 @@ public class AiReviewDelegate implements JavaDelegate {
     private final ObjectMapper mapper = new ObjectMapper();
     private final RestTemplate restTemplate;
 
+    /** Activiti 反射 new 走此无参构造，连接/读超时在此固定。 */
     public AiReviewDelegate() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(3000);
         factory.setReadTimeout(30000);
         this.restTemplate = new RestTemplate(factory);
+    }
+
+    /** 测试可注入构造：传入 mock 的 RestTemplate，便于单测不依赖真实 8000 服务。 */
+    AiReviewDelegate(RestTemplate restTemplate) {
+        this.restTemplate = restTemplate;
     }
 
     @Override

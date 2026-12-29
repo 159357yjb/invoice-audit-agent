@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -62,30 +63,39 @@ public class ApprovalController {
         // Python RegexExtractor 会把 payload 顶层的非 raw_text 字段覆盖正则抽取结果，
         // 这样 7 位票号等"正则抽不到但结构是权威的"字段就不会被误判为缺失。
         String billId = String.valueOf(payload.getOrDefault("invoice_id", ""));
+        Map<String, Object> billRow = null;
         if (billId != null && !billId.isEmpty()) {
             try {
                 List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                         "SELECT invoice_code, invoice_number, issue_date, seller, seller_tax_id, " +
-                                "buyer, buyer_tax_id, category, amount, tax, total FROM invoice_bill WHERE bill_id=?",
+                                "buyer, buyer_tax_id, category, amount, tax, total, department FROM invoice_bill WHERE bill_id=?",
                         billId);
                 if (!rows.isEmpty()) {
-                    Map<String, Object> b = rows.get(0);
-                    putIfPresent(variables, "code", b.get("invoice_code"));
-                    putIfPresent(variables, "number", b.get("invoice_number"));
-                    putIfPresent(variables, "issue_date", b.get("issue_date"));
-                    putIfPresent(variables, "seller", b.get("seller"));
-                    putIfPresent(variables, "seller_tax_id", b.get("seller_tax_id"));
-                    putIfPresent(variables, "buyer", b.get("buyer"));
-                    putIfPresent(variables, "buyer_tax_id", b.get("buyer_tax_id"));
-                    putIfPresent(variables, "category", b.get("category"));
-                    putIfPresent(variables, "amount", b.get("amount"));
-                    putIfPresent(variables, "tax", b.get("tax"));
-                    putIfPresent(variables, "total", b.get("total"));
+                    billRow = rows.get(0);
+                    putIfPresent(variables, "code", billRow.get("invoice_code"));
+                    putIfPresent(variables, "number", billRow.get("invoice_number"));
+                    putIfPresent(variables, "issue_date", billRow.get("issue_date"));
+                    putIfPresent(variables, "seller", billRow.get("seller"));
+                    putIfPresent(variables, "seller_tax_id", billRow.get("seller_tax_id"));
+                    putIfPresent(variables, "buyer", billRow.get("buyer"));
+                    putIfPresent(variables, "buyer_tax_id", billRow.get("buyer_tax_id"));
+                    putIfPresent(variables, "category", billRow.get("category"));
+                    putIfPresent(variables, "amount", billRow.get("amount"));
+                    putIfPresent(variables, "tax", billRow.get("tax"));
+                    putIfPresent(variables, "total", billRow.get("total"));
+                    putIfPresent(variables, "department", billRow.get("department"));
                 }
             } catch (Exception ignored) {
                 // 查库失败不影响送审：AI 仍按 raw_text 正则抽取
             }
         }
+
+        // 三级审批人指派：按 (category, department, amount) 匹配 approval_rule 规则表，
+        // 算出 manager/finance/cashier 三级 assignee 写入流程变量；未命中走兜底规则。
+        String category = str(variables.get("category"));
+        String department = str(variables.get("department"));
+        double amount = dbl(variables.get("amount"));
+        assignApprovers(variables, category, department, amount);
 
         String businessKey = String.valueOf(payload.getOrDefault("business_key", payload.getOrDefault("invoice_id", "")));
         // 重新送审：单据进入审核中，清掉上一次的驳回标记，但保留 ai_audit_result 历史。
@@ -103,7 +113,53 @@ public class ApprovalController {
         data.put("instance_id", instance.getId());
         data.put("business_key", businessKey);
         data.put("definition_id", instance.getProcessDefinitionId());
+        data.put("approvers", approversOf(variables));
         return ApiResult.ok(data, "approval-start").toMap();
+    }
+
+    /**
+     * 三级审批人指派：从 approval_rule 匹配一条规则，把 manager/finance/cashier 三级
+     * assignee 写入流程变量。匹配优先级：金额区间命中 > 类别精确匹配 > 部门精确匹配，
+     * 取 priority 最大的一条；无命中时用 priority 最小的兜底规则。
+     */
+    private void assignApprovers(Map<String, Object> variables, String category, String department, double amount) {
+        Map<String, Object> matched = null;
+        try {
+            List<Map<String, Object>> rules = jdbcTemplate.queryForList(
+                    "SELECT manager_assignee, finance_assignee, cashier_assignee, category, department, " +
+                            "min_amount, max_amount, priority FROM approval_rule WHERE enabled=1 ORDER BY priority DESC");
+            for (Map<String, Object> rule : rules) {
+                String rCat = str(rule.get("category"));
+                String rDept = str(rule.get("department"));
+                Object minObj = rule.get("min_amount");
+                Object maxObj = rule.get("max_amount");
+                double min = minObj == null ? Double.NEGATIVE_INFINITY : ((Number) minObj).doubleValue();
+                double max = maxObj == null ? Double.POSITIVE_INFINITY : ((Number) maxObj).doubleValue();
+                // 金额区间必须命中
+                if (amount < min || amount > max) continue;
+                // 类别/部门为空表示通配，否则需精确匹配
+                if (!rCat.isEmpty() && !rCat.equals(category)) continue;
+                if (!rDept.isEmpty() && !rDept.equals(department)) continue;
+                matched = rule;
+                break;
+            }
+        } catch (Exception ignored) {
+            // 规则表不存在或查询失败：走内置默认值，不阻断送审
+        }
+        String manager = matched != null ? str(matched.get("manager_assignee")) : "manager";
+        String finance = matched != null ? str(matched.get("finance_assignee")) : "finance";
+        String cashier = matched != null ? str(matched.get("cashier_assignee")) : "cashier";
+        variables.put("managerAssignee", manager.isEmpty() ? "manager" : manager);
+        variables.put("financeAssignee", finance.isEmpty() ? "finance" : finance);
+        variables.put("cashierAssignee", cashier.isEmpty() ? "cashier" : cashier);
+    }
+
+    private Map<String, Object> approversOf(Map<String, Object> variables) {
+        Map<String, Object> approvers = new LinkedHashMap<>();
+        approvers.put("manager", variables.get("managerAssignee"));
+        approvers.put("finance", variables.get("financeAssignee"));
+        approvers.put("cashier", variables.get("cashierAssignee"));
+        return approvers;
     }
 
     @GetMapping("/definitions")
@@ -122,10 +178,55 @@ public class ApprovalController {
         return ApiResult.ok(data, "approval-definitions").toMap();
     }
 
-    @GetMapping("/tasks")
-    public Map<String, Object> tasks() {
+    /**
+     * 审批人规则列表：供前端展示「哪类单据、什么金额、哪个部门 → 三级审批人是谁」。
+     * 表不存在时返回空列表，不报错。
+     */
+    @GetMapping("/rules")
+    public Map<String, Object> rules() {
         List<Map<String, Object>> items = new ArrayList<>();
-        for (Task task : taskService.createTaskQuery().orderByTaskCreateTime().desc().list()) {
+        try {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT rule_id, rule_name, category, department, min_amount, max_amount, " +
+                            "manager_assignee, finance_assignee, cashier_assignee, enabled, priority " +
+                            "FROM approval_rule ORDER BY priority DESC, rule_id ASC");
+            for (Map<String, Object> row : rows) {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("rule_id", row.get("rule_id"));
+                item.put("rule_name", nullToEmpty(row.get("rule_name")));
+                item.put("category", nullToEmpty(row.get("category")));
+                item.put("department", nullToEmpty(row.get("department")));
+                item.put("min_amount", row.get("min_amount"));
+                item.put("max_amount", row.get("max_amount"));
+                item.put("manager_assignee", nullToEmpty(row.get("manager_assignee")));
+                item.put("finance_assignee", nullToEmpty(row.get("finance_assignee")));
+                item.put("cashier_assignee", nullToEmpty(row.get("cashier_assignee")));
+                item.put("enabled", row.get("enabled"));
+                item.put("priority", row.get("priority"));
+                items.add(item);
+            }
+        } catch (Exception ignored) {
+            // approval_rule 表不存在：返回空列表
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("rules", items);
+        return ApiResult.ok(data, "approval-rules").toMap();
+    }
+
+    @GetMapping("/tasks")
+    public Map<String, Object> tasks(@RequestAttribute(value = "currentUser", required = false) Map<String, String> currentUser) {
+        List<Map<String, Object>> items = new ArrayList<>();
+        // 按角色隔离待办：admin 看全部；其余角色只看 assignee == 自己角色的待办。
+        // 审批人指派时 approval_rule 里的 manager/finance/cashier 存的就是角色名，
+        // 与 sys_user.role 对应，故用 assignee == role 匹配。
+        String role = currentUser == null ? "" : nullToEmpty(currentUser.get("role"));
+        org.activiti.engine.task.TaskQuery query = taskService.createTaskQuery().orderByTaskCreateTime().desc();
+        if (!"admin".equals(role) && !role.isEmpty()) {
+            // assignee 存的就是角色名（manager/finance/cashier），与登录账号 username 一致，
+            // 精确匹配当前角色对应的待办。
+            query = query.taskAssignee(role);
+        }
+        for (Task task : query.list()) {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("task_id", task.getId());
             item.put("instance_id", task.getProcessInstanceId());
@@ -137,6 +238,8 @@ public class ApprovalController {
         }
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("tasks", items);
+        data.put("viewer", currentUser == null ? null : currentUser.get("username"));
+        data.put("viewer_role", role);
         return ApiResult.ok(data, "approval-tasks").toMap();
     }
 
@@ -239,14 +342,87 @@ public class ApprovalController {
         if (!"approve".equals(decision) && !"reject".equals(decision)) {
             return ApiResult.error("decision 只能是 approve 或 reject", "approval-complete").toMap();
         }
+        String note = String.valueOf(payload.getOrDefault("note", ""));
+
+        // 记录当前级审批留痕（先于 complete，拿到 task 的 def_key 与 assignee）。
+        recordApprovalStep(taskId, decision, note);
+
         Map<String, Object> variables = new HashMap<>();
         variables.put("decision", decision);
-        variables.put("note", String.valueOf(payload.getOrDefault("note", "")));
+        variables.put("note", note);
+        // 把当前级实际审批人写进流程变量，供 RecordResultDelegate 准确留痕，
+        // 避免依赖 act_hi_taskinst 的 end_time 写入时序（三级审批下历史表时序可能取错）。
+        try {
+            Task cur = taskService.createTaskQuery().taskId(taskId).singleResult();
+            if (cur != null && cur.getAssignee() != null && !cur.getAssignee().trim().isEmpty()) {
+                variables.put("finalAssignee", cur.getAssignee());
+            }
+        } catch (Exception ignored) {
+            // 拿不到 assignee 时保持原逻辑回退
+        }
         taskService.complete(taskId, variables);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("task_id", taskId);
         data.put("decision", decision);
         return ApiResult.ok(data, "approval-complete").toMap();
+    }
+
+    /**
+     * 逐级审批留痕：把当前任务对应的审批级别、审批人、决定、意见写入 approval_step。
+     * 任务定义键 managerReview/financeReview/cashierReview 映射到第 1/2/3 级。
+     * 表不存在或写入失败不阻断 complete（与 RecordResultDelegate 的容错口径一致）。
+     */
+    private void recordApprovalStep(String taskId, String decision, String note) {
+        try {
+            Task task = taskService.createTaskQuery().taskId(taskId).singleResult();
+            if (task == null) return;
+            String defKey = task.getTaskDefinitionKey() == null ? "" : task.getTaskDefinitionKey();
+            int order;
+            String stepName;
+            if ("managerReview".equals(defKey)) {
+                order = 1; stepName = "部门经理";
+            } else if ("financeReview".equals(defKey)) {
+                order = 2; stepName = "财务";
+            } else if ("cashierReview".equals(defKey)) {
+                order = 3; stepName = "出纳";
+            } else {
+                // 兼容旧版单一 manualReview 流程
+                order = 1; stepName = "人工终审";
+            }
+            String assignee = task.getAssignee() == null ? "" : task.getAssignee();
+            String instanceId = task.getProcessInstanceId() == null ? "" : task.getProcessInstanceId();
+            String businessKey = businessKeyOf(instanceId);
+            String billId = variableAsString(instanceId, "billId");
+            jdbcTemplate.update(
+                    "INSERT INTO approval_step (instance_id, business_key, bill_id, step_order, step_name, " +
+                            "task_def_key, assignee, decision, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    instanceId, businessKey, billId, order, stepName, defKey, assignee, decision,
+                    note == null || note.trim().isEmpty() ? "" : note);
+        } catch (Exception ignored) {
+            // approval_step 表未建或写入失败不影响审批完成
+        }
+    }
+
+    private String businessKeyOf(String instanceId) {
+        try {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT business_key_ FROM act_ru_execution WHERE id_=? LIMIT 1", instanceId);
+            if (!rows.isEmpty() && rows.get(0).get("business_key_") != null) {
+                return nullToEmpty(rows.get(0).get("business_key_"));
+            }
+        } catch (Exception ignored) {
+            // 运行时表不可用继续走历史表
+        }
+        try {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT business_key_ FROM act_hi_procinst WHERE proc_inst_id_=? LIMIT 1", instanceId);
+            if (!rows.isEmpty() && rows.get(0).get("business_key_") != null) {
+                return nullToEmpty(rows.get(0).get("business_key_"));
+            }
+        } catch (Exception ignored) {
+            // 历史表不可用
+        }
+        return "";
     }
 
     @GetMapping("/instances/{instanceId}")
@@ -485,6 +661,24 @@ public class ApprovalController {
 
     private static String nullToEmpty(Object value) {
         return value == null ? "" : String.valueOf(value);
+    }
+
+    private static String str(Object value) {
+        return value == null ? "" : String.valueOf(value).trim();
+    }
+
+    private static double dbl(Object value) {
+        if (value instanceof Number) {
+            return ((Number) value).doubleValue();
+        }
+        if (value != null) {
+            try {
+                return Double.parseDouble(String.valueOf(value));
+            } catch (NumberFormatException ignored) {
+                return 0.0;
+            }
+        }
+        return 0.0;
     }
 
     private static void putIfPresent(Map<String, Object> target, String key, Object value) {

@@ -562,7 +562,7 @@ body.auth-locked .login-shell{display:flex}
           <span class="dot" id="conn-dot"></span><span id="conn-label">检测中</span>
         </div>
         <button class="icon-btn" id="btn-bell" title="我的待办"><svg class="ico"><use href="#i-bell"/></svg><span class="badge" id="bell-badge" hidden>0</span></button>
-        <div class="user"><span class="avatar">审</span><span><b>审核专员</b><small>财务共享中心</small></span><button class="link-btn" id="btn-logout" type="button" title="退出登录">退出</button></div>
+        <div class="user"><span class="avatar" id="user-avatar">审</span><span><b id="user-name">审核专员</b><small id="user-role">财务共享中心</small></span><button class="link-btn" id="btn-logout" type="button" title="退出登录">退出</button></div>
       </div>
     </header>
 
@@ -1095,16 +1095,16 @@ body.auth-locked .login-shell{display:flex}
     <div class="login-brand-inner">
       <div class="login-brand-logo"><span class="logo-box">IA</span><b>智能费用审核平台</b></div>
       <h1 class="login-brand-title">让每一张发票<br>都经得起审核</h1>
-      <p class="login-brand-sub">INVOICE AUDIT CONSOLE · 演示环境 v0.1.0</p>
-      <p class="login-brand-desc">费用单据审核演示系统 · 全部票据、主体与制度均为合成数据</p>
-      <p class="login-brand-foot">演示账号 <b>admin</b> / 密码 <b>123456</b></p>
+      <p class="login-brand-sub">INVOICE AUDIT CONSOLE · 企业审批环境 v0.2.0</p>
+      <p class="login-brand-desc">多级审批演示系统 · 按角色登录并审批各自待办</p>
+      <p class="login-brand-foot">账号：<b>admin</b> / <b>manager</b> / <b>finance</b> / <b>cashier</b> · 密码 <b>123456</b></p>
     </div>
   </div>
   <div class="login-panel">
     <form class="card login-card" id="login-form" novalidate>
       <div class="login-mobile-brand"><span class="logo-box">IA</span><b>智能费用审核平台</b></div>
       <h2 class="login-title" id="login-title">登录控制台</h2>
-      <p class="login-desc">请使用演示账号进入系统</p>
+      <p class="login-desc">按角色登录，审批各自待办</p>
       <div class="login-form-error" id="login-form-error" role="alert" hidden></div>
       <div class="field login-field">
         <label for="login-user">账号</label>
@@ -1121,7 +1121,7 @@ body.auth-locked .login-shell{display:flex}
         <button type="button" class="link-btn" id="login-forgot">忘记密码？</button>
       </div>
       <button class="btn login-submit" type="submit" id="login-submit">登录</button>
-      <p class="login-hint">演示账号：<code>admin</code> / 密码：<code>123456</code></p>
+      <p class="login-hint">账号：<code>admin</code>（管理员）/ <code>manager</code> / <code>finance</code> / <code>cashier</code> · 密码均为 <code>123456</code></p>
     </form>
   </div>
 </div>
@@ -1162,7 +1162,7 @@ body.auth-locked .login-shell{display:flex}
 <div class="toast" id="toast"></div>
 <div class="mask confirm-mask" id="review-confirm-mask" aria-hidden="true">
   <div class="confirm-box" role="dialog" aria-modal="true" aria-labelledby="review-confirm-title" aria-describedby="review-confirm-desc">
-    <h2 id="review-confirm-title">确认提交终审？</h2>
+    <h2 id="review-confirm-title">确认提交审批？</h2>
     <p id="review-confirm-desc">终审结果将回写单据并写入审核历史，请确认结论与意见。</p>
     <div style="display:flex;justify-content:flex-end;gap:8px">
       <button type="button" class="btn" id="review-confirm-cancel">取消</button>
@@ -1194,6 +1194,7 @@ body.auth-locked .login-shell{display:flex}
   var CATEGORY = {meal:'餐饮招待费', lodging:'住宿费', travel:'差旅交通', transport:'交通费', office:'办公用品', '':'-'};
   var STORE_KEY = 'invoice-audit-agent.backend';
   var AUTH_KEY='invoice-audit-agent.auth', AUTH_USER_KEY='invoice-audit-agent.user',
+      AUTH_ROLE_KEY='invoice-audit-agent.role', AUTH_NAME_KEY='invoice-audit-agent.name',
       REMEMBER_KEY='invoice-audit-agent.remember', REDIRECT_KEY='invoice-audit-agent.redirect',
       LOGIN_VIEW='login';
   var DEFAULT_BASE = 'http://127.0.0.1:8000';
@@ -1258,22 +1259,45 @@ body.auth-locked .login-shell{display:flex}
     clearTimeout(el._timer);
     el._timer = setTimeout(function () { el.className = 'toast'; }, 3600);
   }
-  /* ---------------------- 演示登录（前端校验，不接真后端鉴权） ---------------------- */
+  /* ---------------------- 登录鉴权（真实后端：POST /api/auth/login 签发 token） ---------------------- */
   function isAuthed(){
-    try{return localStorage.getItem(AUTH_KEY)==='1'||sessionStorage.getItem(AUTH_KEY)==='1';}catch(e){return false;}
+    try{return !!getToken();}catch(e){return false;}
   }
-  function setAuthed(remember,user){
+  function getToken(){
+    try{return localStorage.getItem(AUTH_KEY)||sessionStorage.getItem(AUTH_KEY)||'';}catch(e){return '';}
+  }
+  function currentUser(){
+    try{return sessionStorage.getItem(AUTH_USER_KEY)||localStorage.getItem(AUTH_USER_KEY)||'';}catch(e){return '';}
+  }
+  function currentRole(){
+    try{return sessionStorage.getItem(AUTH_ROLE_KEY)||'';}catch(e){return '';}
+  }
+  function setAuthed(remember, token, user, role, name){
     try{
-      (remember?localStorage:sessionStorage).setItem(AUTH_KEY,'1');
+      (remember?localStorage:sessionStorage).setItem(AUTH_KEY, token);
       (remember?sessionStorage:localStorage).removeItem(AUTH_KEY);
-      sessionStorage.setItem(AUTH_USER_KEY,user||'admin');
-      if(remember) localStorage.setItem(REMEMBER_KEY,user||'admin'); else localStorage.removeItem(REMEMBER_KEY);
+      sessionStorage.setItem(AUTH_USER_KEY, user||'');
+      sessionStorage.setItem(AUTH_ROLE_KEY, role||'');
+      sessionStorage.setItem(AUTH_NAME_KEY, name||user||'');
+      if(remember) localStorage.setItem(REMEMBER_KEY,user||''); else localStorage.removeItem(REMEMBER_KEY);
     }catch(e){}
   }
   function clearAuth(){
     try{
       localStorage.removeItem(AUTH_KEY);sessionStorage.removeItem(AUTH_KEY);
-      sessionStorage.removeItem(AUTH_USER_KEY);sessionStorage.removeItem(REDIRECT_KEY);
+      sessionStorage.removeItem(AUTH_USER_KEY);sessionStorage.removeItem(AUTH_ROLE_KEY);
+      sessionStorage.removeItem(AUTH_NAME_KEY);sessionStorage.removeItem(REDIRECT_KEY);
+    }catch(e){}
+  }
+  /* 顶部导航渲染当前登录用户：显示名 + 角色中文名 */
+  var ROLE_LABEL = {admin:'系统管理员', manager:'部门经理', finance:'财务审核', cashier:'出纳'};
+  function renderCurrentUser(){
+    try{
+      var name=sessionStorage.getItem(AUTH_NAME_KEY)||currentUser()||'';
+      var role=currentRole();
+      var el=$('user-name'); if(el && name) el.textContent=name;
+      var rl=$('user-role'); if(rl) rl.textContent=(ROLE_LABEL[role]||role||'未分配角色');
+      var av=$('user-avatar'); if(av && name) av.textContent=name.charAt(0);
     }catch(e){}
   }
   function showLogin(on){
@@ -1304,22 +1328,33 @@ body.auth-locked .login-shell{display:flex}
     var u=$('login-user').value.trim(), p=$('login-pass').value, btn=$('login-submit');
     btn.disabled=true;btn.setAttribute('aria-busy','true');btn.classList.add('loading');
     var old=btn.textContent;btn.textContent='登录中…';
-    setTimeout(function(){
-      btn.disabled=false;btn.removeAttribute('aria-busy');btn.classList.remove('loading');btn.textContent=old;
-      if(u==='admin'&&p==='123456'){
-        var remember=!!$('login-remember').checked;
-        setAuthed(remember,u);
-        var target=null;try{target=sessionStorage.getItem(REDIRECT_KEY);sessionStorage.removeItem(REDIRECT_KEY);}catch(e){}
-        showFormError('');showLogin(false);
-        go(target&&VIEW_TITLE[target]?target:'dashboard');
-        toast('登录成功，欢迎回来');
-        var m=$('.view.active h1,.view.active h2');
-        if(m){try{m.setAttribute('tabindex','-1');m.focus();}catch(e){}}
-      }else{
-        showFormError('账号或密码不正确，请使用演示账号 admin / 123456');
-        toast('登录失败，账号或密码不正确',true);
-      }
-    },500);
+    // 真实后端鉴权：POST /api/auth/login，成功返回 token + 用户信息
+    fetch(gatewayBase() + '/api/auth/login', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({username:u, password:p})
+    }).then(function(res){ return res.json(); })
+      .then(function(body){
+        if(body && body.code===200 && body.data && body.data.token){
+          var d=body.data, remember=!!$('login-remember').checked;
+          setAuthed(remember, d.token, d.username, d.role, d.display_name);
+          renderCurrentUser();
+          var target=null;try{target=sessionStorage.getItem(REDIRECT_KEY);sessionStorage.removeItem(REDIRECT_KEY);}catch(e){}
+          showFormError('');showLogin(false);
+          go(target&&VIEW_TITLE[target]?target:'dashboard');
+          toast('登录成功，欢迎 '+(d.display_name||d.username));
+          var m=$('.view.active h1,.view.active h2');
+          if(m){try{m.setAttribute('tabindex','-1');m.focus();}catch(e){}}
+        }else{
+          showFormError((body&&body.msg)||'账号或密码不正确');
+          toast('登录失败：'+(body&&body.msg||'账号或密码不正确'),true);
+        }
+      }).catch(function(e){
+        showFormError('登录失败：无法连接网关，请确认服务已启动');
+        toast('登录失败：无法连接网关',true);
+      }).finally(function(){
+        btn.disabled=false;btn.removeAttribute('aria-busy');btn.classList.remove('loading');btn.textContent=old;
+      });
   }
   function initLogin(){
     try{var r=localStorage.getItem(REMEMBER_KEY);if(r){$('login-user').value=r;$('login-remember').checked=true;}}catch(e){}
@@ -1328,9 +1363,12 @@ body.auth-locked .login-shell{display:flex}
     $('login-pass').addEventListener('blur',function(){validateField('pass');});
     $('login-user').addEventListener('input',function(){fieldError('user','');});
     $('login-pass').addEventListener('input',function(){fieldError('pass','');});
-    $('login-forgot').addEventListener('click',function(){toast('演示系统无密码找回功能，请使用演示账号 admin / 123456');});
+    $('login-forgot').addEventListener('click',function(){toast('当前系统无密码找回功能，请联系管理员');});
     $('btn-logout').addEventListener('click',function(){
+      var tk=getToken();
       clearAuth();showLogin(true);try{location.hash=LOGIN_VIEW;}catch(e){}toast('已退出登录');
+      // 通知后端作废 token（不阻塞退出流程）
+      if(tk){try{fetch(gatewayBase()+'/api/auth/logout',{method:'POST',headers:{'Authorization':'Bearer '+tk,'Content-Type':'application/json'}});}catch(e){}}
     });
   }
   function log(moduleName, action, result, detail) {
@@ -1702,7 +1740,7 @@ body.auth-locked .login-shell{display:flex}
     $('drawer-note').textContent = r.note || '自定义票据文本，无预置说明。';
     var advice = {
       pass: '规则检查全部通过，可按流程放行并归档；建议在业务系统登记审核报告编号与制度依据。',
-      review: '存在需要人工确认的项目，请核对原始票据与命中条款，在「人工审核工作台」提交终审意见后再放行。',
+      review: '存在需要人工确认的项目，请核对原始票据与命中条款，在「人工审核工作台」提交审批意见后再放行。',
       reject: '已命中拦截规则，建议驳回并通知经办人补充材料；确需放行的，须走人工复核并保留审批记录。',
       pending: '该单据尚未审核，请在「原始票据」页签确认文本后点击底部「发起审核」。'
     }[v];
@@ -2147,6 +2185,21 @@ body.auth-locked .login-shell{display:flex}
     var el = $('gatewayurl');
     return ((el && el.value) || '').trim().replace(/\/+$/, '') || savedGateway();
   }
+  /* 请求鉴权头：登录后带 Bearer token */
+  function authHeaders() {
+    var h = {};
+    var tk = getToken();
+    if (tk) h['Authorization'] = 'Bearer ' + tk;
+    return h;
+  }
+  /* 401 处理：清除本地登录态并跳回登录页 */
+  function handleUnauthorized() {
+    try {
+      clearAuth();
+      showLogin(true);
+      try { location.hash = LOGIN_VIEW; } catch (e) {}
+    } catch (e) {}
+  }
   /* 照抄 activitiGet 的信封校验，另带 8s 超时 + AbortController，并透出 degraded/requestId */
   async function gatewayGet(path, params, abortKey) {
     var qs = new URLSearchParams();
@@ -2158,11 +2211,12 @@ body.auth-locked .login-shell{display:flex}
     qs.append('size', String((params && params.size) || HISTORY_SIZE));
     var controller = typeof AbortController === 'function' ? new AbortController() : null;
     var timer = controller ? setTimeout(function () { controller.abort(); }, 8000) : null;
-    var options = {cache: 'no-store'};
+    var options = {cache: 'no-store', headers: authHeaders()};
     if (controller) options.signal = controller.signal;
     state[abortKey || 'historyAbort'] = controller;
     try {
       var res = await fetch(gatewayBase() + path + '?' + qs.toString(), options);
+      if (res.status === 401) { handleUnauthorized(); throw new Error('登录已过期，请重新登录'); }
       var body;
       try { body = await res.json(); }
       catch (e) { throw new Error('数据格式错误：网关返回的不是有效 JSON'); }
@@ -2351,11 +2405,14 @@ body.auth-locked .login-shell{display:flex}
   async function gatewayPost(path, payload, method) {
     var controller = typeof AbortController === 'function' ? new AbortController() : null;
     var timer = controller ? setTimeout(function () { controller.abort(); }, 8000) : null;
-    var opts = {method: method || 'POST', headers: {'Content-Type': 'application/json'}, cache: 'no-store'};
+    var headers = {'Content-Type': 'application/json'};
+    var tk = getToken(); if (tk) headers['Authorization'] = 'Bearer ' + tk;
+    var opts = {method: method || 'POST', headers: headers, cache: 'no-store'};
     if (controller) opts.signal = controller.signal;
     if (payload != null) opts.body = JSON.stringify(payload);
     try {
       var res = await fetch(gatewayBase() + path, opts);
+      if (res.status === 401) { handleUnauthorized(); throw new Error('登录已过期，请重新登录'); }
       var body;
       try { body = await res.json(); }
       catch (e) { throw new Error('数据格式错误：网关返回的不是有效 JSON'); }
@@ -3220,15 +3277,19 @@ body.auth-locked .login-shell{display:flex}
     });
   }
   async function activitiGet(path) {
-    var res = await fetch(approvalBase() + path, {cache: 'no-store'});
+    var res = await fetch(approvalBase() + path, {cache: 'no-store', headers: authHeaders()});
+    if (res.status === 401) { handleUnauthorized(); throw new Error('登录已过期，请重新登录'); }
     var body = await res.json();
     if (!res.ok || body.code !== 200) throw new Error(body.msg || ('HTTP ' + res.status));
     return body.data;
   }
   async function activitiPost(path, payload) {
+    var headers = {'Content-Type': 'application/json'};
+    var tk = getToken(); if (tk) headers['Authorization'] = 'Bearer ' + tk;
     var res = await fetch(approvalBase() + path, {
-      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload || {})
+      method: 'POST', headers: headers, body: JSON.stringify(payload || {})
     });
+    if (res.status === 401) { handleUnauthorized(); throw new Error('登录已过期，请重新登录'); }
     var body = await res.json();
     if (!res.ok || body.code !== 200) throw new Error(body.msg || ('HTTP ' + res.status));
     return body.data;
@@ -3336,11 +3397,21 @@ body.auth-locked .login-shell{display:flex}
     var h = Math.floor(mins / 60);
     return h < 24 ? ('已等待 ' + h + ' 小时') : ('已等待 ' + Math.floor(h / 24) + ' 天');
   }
+  function reviewLevelOf(name) {
+    var n = String(name || '');
+    if (/经理|managerReview/i.test(n)) return 1;
+    if (/财务|financeReview/i.test(n)) return 2;
+    if (/出纳|cashierReview/i.test(n)) return 3;
+    return 1;
+  }
   function normalizeReviewTask(t) {
+    var rawName = String(t.name || '人工审批');
     return {
       taskId: String(t.task_id || t.taskId || t.id || ''),
       instanceId: String(t.instance_id || t.instanceId || t.id || ''),
-      name: String(t.name || '人工终审'),
+      name: rawName,
+      level: reviewLevelOf(rawName),
+      stepLabel: rawName,
       assignee: String(t.assignee || 'reviewer'),
       createdAt: String(t.created_at || t.createdAt || ''),
       businessKey: String(t.business_key || t.businessKey || t.bill_id || t.doc_no || ''),
@@ -3444,7 +3515,7 @@ body.auth-locked .login-shell{display:flex}
     s.selectedId = taskId; s.decision = '';
     renderReviewList();
     renderReviewDetail(task);
-    $('review-live').textContent = task ? ('已选中 ' + (task.businessKey || task.taskId) + '，请完成人工终审') : '请从左侧选择待终审单据';
+    $('review-live').textContent = task ? ('已选中 ' + (task.businessKey || task.taskId) + '，当前第 ' + task.level + ' 级（' + task.stepLabel + '），请完成审批') : '请从左侧选择待终审单据';
   }
   function renderReviewDetail(task) {
     var box = $('review-detail');
@@ -3473,14 +3544,14 @@ body.auth-locked .login-shell{display:flex}
         '</div>' +
       '</div>' +
       '<div class="card" style="margin-top:16px">' +
-        '<div class="form-section-head"><span class="sec-no human">2</span>人工终审<span class="sec-hint">终态 · 结果回写单据与审核历史</span></div>' +
+        '<div class="form-section-head"><span class="sec-no human">2</span>' + esc(task.stepLabel) + '<span class="sec-hint">第 ' + task.level + ' / 3 级 · 审批人 ' + esc(task.assignee) + (task.level === 3 ? ' · 最终审批' : ' · 通过后流转下一级') + '</span></div>' +
         '<div class="card-body">' +
           '<div class="field"><label class="review-field-label">终审结论<span class="req">*</span></label>' +
             '<div id="review-decision-group" role="radiogroup" aria-label="终审结论" aria-required="true">' +
               '<button type="button" class="review-option approve" role="radio" aria-checked="false" tabindex="0" data-decision="approve">' +
-                '<b>通过</b><span>确认单据符合制度，终审放行并回写业务系统。</span></button>' +
+                '<b>通过</b><span>确认符合制度。本级通过后' + (task.level === 3 ? '完成最终审批并回写' : '流转到下一级审批') + '。</span></button>' +
               '<button type="button" class="review-option reject" role="radio" aria-checked="false" tabindex="-1" data-decision="reject">' +
-                '<b>驳回</b><small>退回经办人修改，须填写驳回意见。</small></button>' +
+                '<b>驳回</b><small>本级驳回，流程立即终止，须填写驳回意见。</small></button>' +
             '</div>' +
           '</div>' +
           '<div class="field" style="margin-top:14px"><label class="review-field-label" for="review-note">审核意见<span class="req" id="review-note-req" hidden>*</span></label>' +
@@ -3496,7 +3567,7 @@ body.auth-locked .login-shell{display:flex}
           '<div class="hist-error-box" id="review-error" role="alert" hidden style="margin-top:6px"></div>' +
         '</div>' +
         '<div class="form-foot sticky" style="padding-left:14px;padding-right:14px;display:flex;align-items:center;gap:10px">' +
-          '<button type="button" class="btn primary" id="review-submit" disabled>提交终审</button>' +
+          '<button type="button" class="btn primary" id="review-submit" disabled>提交审批</button>' +
           '<span id="review-decision-preview"></span>' +
           '<span class="mini-note">提交后结果回写单据并写入审核历史，全程可追溯。</span>' +
         '</div>' +
@@ -3646,7 +3717,9 @@ body.auth-locked .login-shell{display:flex}
     try {
       await gatewayPost('/api/approval/tasks/' + encodeURIComponent(task.taskId) + '/complete',
         {decision: s.decision, note: note});
-      var word = s.decision === 'approve' ? '已通过' : '已驳回';
+      var word;
+      if (s.decision === 'reject') word = '已驳回（流程终止）';
+      else word = task.level === 3 ? '已通过（终审完成）' : '本级通过，流转下一级';
       s.items = s.items.filter(function (x) { return x.taskId !== task.taskId; });
       s.selectedId = ''; s.decision = '';
       state.bills.dirty = true; state.history.dirty = true;
@@ -3675,7 +3748,7 @@ body.auth-locked .login-shell{display:flex}
     } finally {
       s.inflight[task.taskId] = false;
       var live = $('review-submit');
-      if (live) { live.removeAttribute('aria-busy'); live.textContent = '提交终审'; }
+      if (live) { live.removeAttribute('aria-busy'); live.textContent = '提交审批'; }
       updateReviewSubmit();
     }
   }
@@ -4303,6 +4376,7 @@ body.auth-locked .login-shell{display:flex}
     if(!isAuthed()){
       setPending(hash);try{location.hash=LOGIN_VIEW;}catch(e){}showLogin(true);
     }else{
+      renderCurrentUser();
       showLogin(false);go(VIEW_TITLE[hash]?hash:'bills');
     }
     log('系统', '控制台初始化', '成功', '真实台账由 8081 网关提供');

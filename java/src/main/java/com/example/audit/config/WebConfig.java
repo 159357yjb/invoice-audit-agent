@@ -5,10 +5,17 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
+
+    private final AuthInterceptor authInterceptor;
+
+    public WebConfig(AuthInterceptor authInterceptor) {
+        this.authInterceptor = authInterceptor;
+    }
 
     @Bean
     public RestTemplate restTemplate(GatewayProperties props) {
@@ -16,6 +23,12 @@ public class WebConfig implements WebMvcConfigurer {
         factory.setConnectTimeout(props.getConnectTimeoutMs());
         factory.setReadTimeout(props.getReadTimeoutMs());
         return new RestTemplate(factory);
+    }
+
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        // 鉴权拦截 /api/**，登录接口在拦截器内部白名单放行
+        registry.addInterceptor(authInterceptor).addPathPatterns("/api/**");
     }
 
     /**

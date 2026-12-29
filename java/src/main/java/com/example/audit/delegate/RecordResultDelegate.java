@@ -129,12 +129,18 @@ public class RecordResultDelegate implements JavaDelegate {
         }
     }
 
-    /** 人工处理人优先取实际办理人（历史任务实例），失败则回退到送审时传入的 reviewer 变量。 */
+    /** 人工处理人优先取实际办理人（历史任务实例），失败则回退到送审时传入的 reviewer 变量。
+     *  三级审批下，取「最后一个完成的人工 userTask」的 assignee，即最终拍板的那一级审批人。 */
     private String resolveAssignee(DelegateExecution execution) {
+        // 优先读 complete() 写入的 finalAssignee（当前级实际审批人），最准确、无时序依赖。
+        String finalAssignee = s(execution.getVariable("finalAssignee")).trim();
+        if (!finalAssignee.isEmpty()) {
+            return finalAssignee;
+        }
         try {
             List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                     "SELECT assignee_ FROM act_hi_taskinst WHERE proc_inst_id_=? " +
-                            "AND task_def_key_='manualReview' AND assignee_ IS NOT NULL " +
+                            "AND assignee_ IS NOT NULL AND end_time_ IS NOT NULL " +
                             "ORDER BY end_time_ DESC LIMIT 1",
                     execution.getProcessInstanceId());
             if (!rows.isEmpty() && rows.get(0).get("assignee_") != null) {

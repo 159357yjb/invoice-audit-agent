@@ -12,7 +12,8 @@ license = { text = "MIT" }
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=7.0"]
+# 测试统一使用标准库 unittest（零第三方依赖），见 README 运行测试章节。
+dev = []
 # LangGraph 版后端（rag.py 的 langgraph backend）。核心链路不依赖这些包，
 # 未安装时 INVOICE_RAG_BACKEND 只能取默认值 local。
 langgraph = [
