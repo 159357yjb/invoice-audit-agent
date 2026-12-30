@@ -383,6 +383,14 @@ footer.foot code{background:var(--surface-2);padding:1px 5px;border-radius:2px;c
 .bill-detail-grid .kv .v{font-size:13px;color:var(--text);font-weight:600;word-break:break-all}
 .bill-audit-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-size:11px;color:var(--muted);margin-bottom:8px}
 .bill-audit-summary{margin:0 0 10px;font-size:12px;color:var(--text-2);line-height:1.6}
+/* 单据详情：逐级审批记录时间线 */
+.approval-steps{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.approval-steps .step-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.approval-steps .step-head b{font-size:12px;color:var(--text)}
+.approval-steps .step-head .step-order{font-size:10px;font-weight:700;color:var(--brand);background:var(--brand-soft);border-radius:3px;padding:1px 6px}
+.approval-steps .step-who{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--text-2);background:var(--surface-2);border:1px solid var(--line);border-radius:3px;padding:1px 7px;margin-left:6px}
+.approval-steps .step-note{font-size:11px;color:var(--text-2);line-height:1.6;margin:3px 0 0}
+.approval-steps .step-time{font-size:10px;color:var(--muted);margin-left:auto}
 @media (max-width:760px){.bill-detail-grid{grid-template-columns:1fr}}
 
 /* ============ 业务单据视图：结构化录入表单 + 单据台账（仅新增，不改既有令牌/组件） ============ */
@@ -2549,9 +2557,33 @@ body.auth-locked .login-shell{display:flex}
     var cls = approve ? 'ink-ok' : (d === 'reject' ? 'ink-reject' : 'ink-violet');
     var ts = when ? esc(when.replace('T', ' ').slice(0, 19)) : '—';
     return '<div class="trace-item" style="margin-top:8px"><span class="trace-num human">' + icon('task') + '</span>' +
-      '<div class="trace-body"><b class="' + cls + '">② 人工终审：' + tag + '</b>' +
+      '<div class="trace-body"><b class="' + cls + '">最终人工结论：' + tag + '</b>' +
       '<p>意见：' + esc(note || '（未填写）') + '</p>' +
       '<p>操作人：' + esc(who || '—') + ' · 时间：' + ts + '</p></div></div>';
+  }
+  /* 逐级审批记录（approval_step）：展示每一级的审核人、决定、意见、时间 */
+  function approvalStepsHtml(steps) {
+    var list = Array.isArray(steps) ? steps : [];
+    var head = '<div class="approval-steps"><div class="section-title" style="margin:0 0 6px">审批记录（审核人 / 决定 / 意见）</div>';
+    if (!list.length) {
+      return head + '<div class="mini-note">暂无人工审批记录，单据尚未进入审批或仍停留在 AI 初审阶段。</div></div>';
+    }
+    var rows = list.map(function (s) {
+      var approve = String(s.decision || '').toLowerCase() === 'approve';
+      var tag = approve ? '<span class="tag pass ink-ok">' + icon('check') + '通过</span>'
+        : '<span class="tag reject ink-reject">' + icon('alert') + '驳回</span>';
+      var who = String(s.assignee_name || s.assignee || '—');
+      var account = String(s.assignee || '');
+      var whoHtml = '<span class="step-who">' + esc(who) +
+        (account && account !== who ? ' <span class="mono muted">(' + esc(account) + ')</span>' : '') + '</span>';
+      var ts = String(s.created_at || '').replace('T', ' ').slice(0, 19);
+      return '<div class="trace-item"><span class="trace-num human">' + esc(s.step_order || '•') + '</span>' +
+        '<div class="trace-body"><div class="step-head"><span class="step-order">第 ' + esc(s.step_order || '-') + ' 级</span>' +
+        '<b>' + esc(s.step_name || s.task_def_key || '人工审批') + '</b>' + whoHtml + tag +
+        '<span class="step-time">' + esc(ts || '—') + '</span></div>' +
+        '<p class="step-note">审批意见：' + esc(s.note || '（未填写）') + '</p></div></div>';
+    }).join('');
+    return head + rows + '</div>';
   }
   function openBillDetail(billId) {
     state.billDetailId = billId;
@@ -2588,14 +2620,19 @@ body.auth-locked .login-shell{display:flex}
     if (vTag) vTag.textContent = billVerdictText(b.audit_verdict);
     if (audit) audit.innerHTML = '<div class="mini-note">审核信息加载中…</div>';
     var seq = ++state.billDetailSeq;
-    gatewayGet('/api/approval/history', {businessKey: billId}).then(function (r) {
+    Promise.all([
+      gatewayGet('/api/approval/history', {businessKey: billId}),
+      gatewayGet('/api/approval/steps', {billId: billId}).catch(function () { return {data: {steps: []}}; })
+    ]).then(function (results) {
       if (seq !== state.billDetailSeq) return;
+      var r = results[0], steps = (results[1] && results[1].data && results[1].data.steps) || [];
       var items = (r.data && r.data.items) || [], it = null;
       for (var j = 0; j < items.length; j++) {
         if (String(items[j].business_key || '').indexOf(billId) >= 0) { it = items[j]; break; }
       }
       if (!it) {
-        if (audit) audit.innerHTML = '<div class="notice">该单据暂无审核记录。可在「费用单据审核」页送审后查看结论。</div>';
+        if (audit) audit.innerHTML = '<div class="notice">该单据暂无审核记录。可在「费用单据审核」页送审后查看结论。</div>' +
+          approvalStepsHtml(steps);
         if (vTag) vTag.textContent = billVerdictText(b.audit_verdict);
         return;
       }
@@ -2615,7 +2652,8 @@ body.auth-locked .login-shell{display:flex}
         '<div class="mini-note" style="margin-bottom:6px">检查项 ' + histCountText(it.check_count) +
         ' · 拦截 ' + histCountText(it.blocked_count) + ' · 告警 ' + histCountText(it.warned_count) + '</div>' +
         (failHtml || '<div class="notice">本次审核未发现失败检查项。</div>') +
-        humanReviewHtml(it);
+        humanReviewHtml(it) +
+        approvalStepsHtml(steps);
       if (vTag) vTag.textContent = billVerdictText(it.verdict);
     }).catch(function (e) {
       if (seq !== state.billDetailSeq) return;

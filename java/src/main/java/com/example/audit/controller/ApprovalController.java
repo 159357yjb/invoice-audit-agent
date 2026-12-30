@@ -213,6 +213,60 @@ public class ApprovalController {
         return ApiResult.ok(data, "approval-rules").toMap();
     }
 
+    /**
+     * 逐级审批记录（单据详情用）：从 approval_step 读取该单据的全部审批留痕，
+     * 关联 sys_user 补全审核人显示名与角色，供详情页展示
+     * 「哪一级、谁审的、通过还是驳回、意见、时间」。
+     * 支持按 billId（含 business_key）或 instanceId 查询，两者都不传则返回空列表。
+     */
+    @GetMapping("/steps")
+    public Map<String, Object> steps(
+            @RequestParam(required = false, defaultValue = "") String billId,
+            @RequestParam(required = false, defaultValue = "") String instanceId) {
+        List<Map<String, Object>> items = new ArrayList<>();
+        try {
+            StringBuilder sql = new StringBuilder(
+                    "SELECT s.step_id, s.instance_id, s.business_key, s.bill_id, s.step_order, s.step_name, " +
+                            "s.task_def_key, s.assignee, s.decision, s.note, s.created_at, " +
+                            "u.display_name AS assignee_name, u.role AS assignee_role " +
+                            "FROM approval_step s LEFT JOIN sys_user u ON s.assignee = u.username WHERE 1=1");
+            List<Object> args = new ArrayList<Object>();
+            if (billId != null && !billId.trim().isEmpty()) {
+                sql.append(" AND (s.bill_id = ? OR s.business_key = ?)");
+                args.add(billId.trim());
+                args.add(billId.trim());
+            }
+            if (instanceId != null && !instanceId.trim().isEmpty()) {
+                sql.append(" AND s.instance_id = ?");
+                args.add(instanceId.trim());
+            }
+            sql.append(" ORDER BY s.step_order ASC, s.step_id ASC");
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql.toString(), args.toArray());
+            for (Map<String, Object> row : rows) {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("step_id", row.get("step_id"));
+                item.put("instance_id", nullToEmpty(row.get("instance_id")));
+                item.put("business_key", nullToEmpty(row.get("business_key")));
+                item.put("bill_id", nullToEmpty(row.get("bill_id")));
+                item.put("step_order", row.get("step_order"));
+                item.put("step_name", nullToEmpty(row.get("step_name")));
+                item.put("task_def_key", nullToEmpty(row.get("task_def_key")));
+                item.put("assignee", nullToEmpty(row.get("assignee")));
+                item.put("assignee_name", nullToEmpty(row.get("assignee_name")));
+                item.put("assignee_role", nullToEmpty(row.get("assignee_role")));
+                item.put("decision", nullToEmpty(row.get("decision")));
+                item.put("note", nullToEmpty(row.get("note")));
+                item.put("created_at", row.get("created_at") == null ? "" : String.valueOf(row.get("created_at")));
+                items.add(item);
+            }
+        } catch (Exception ignored) {
+            // approval_step 表不存在或查询失败：返回空列表，不阻断详情页
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("steps", items);
+        return ApiResult.ok(data, "approval-steps").toMap();
+    }
+
     @GetMapping("/tasks")
     public Map<String, Object> tasks(@RequestAttribute(value = "currentUser", required = false) Map<String, String> currentUser) {
         List<Map<String, Object>> items = new ArrayList<>();
