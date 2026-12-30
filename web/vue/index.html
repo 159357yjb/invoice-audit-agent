@@ -2643,8 +2643,12 @@ body.auth-locked .login-shell{display:flex}
   /* 无匹配明细时的空态：按单据状态分流，不误导用户重复送审 */
   function billAuditEmptyHtml(b) {
     var status = String(b.bill_status || '');
-    if (status === 'pending' || status === 'approving') {
-      return '<div class="bill-audit-hint">单据已录入，尚未完成 AI 初审。</div>' +
+    if (status === 'approving') {
+      return '<div class="bill-audit-hint">AI 初审进行中，结论尚未写入，请稍后刷新查看。</div>' +
+        '<div class="bill-audit-actions"><button type="button" class="btn sm" data-bill-detail-retry>刷新</button></div>';
+    }
+    if (status === 'pending') {
+      return '<div class="bill-audit-hint">单据已保存，尚未送审，因此暂无 AI 初审结论。</div>' +
         '<div class="bill-audit-actions"><button type="button" class="btn sm" data-bill-detail-retry>刷新</button></div>';
     }
     if (status === 'pass' || status === 'rejected') {
@@ -2671,6 +2675,7 @@ body.auth-locked .login-shell{display:flex}
         '<div class="notice warn">审核结论加载失败：' + esc(reasonOf(histState.error)) +
         '<div class="bill-audit-actions"><button type="button" class="btn sm" data-bill-detail-retry>重试</button></div></div></div>');
     } else if (it) {
+      var isRuntime = it.source === 'runtime' || it.archived === false;
       var fails = Array.isArray(it.failed_checks) ? it.failed_checks : [];
       var failHtml = fails.length ? '<div class="hist-fail-list">' + fails.map(function (f) {
         var sev = f.severity === 'block' ? 'block' : 'warn';
@@ -2679,10 +2684,11 @@ body.auth-locked .login-shell{display:flex}
           (f.message ? '：' + esc(f.message) : '') + '</span></div>';
       }).join('') + '</div>' : '';
       parts.push('<div class="bill-audit-block ai"><h3 class="audit-block-title">AI 初审结论</h3>' +
+        (isRuntime ? '<div class="notice">AI 初审已完成，审批仍在进行中，结论暂未归档。</div>' : '') +
         '<div class="bill-audit-meta"><span>结论 ' + histVerdictTag(it.verdict) + '</span>' +
         '<span>实例 ' + esc(it.instance_id || '—') + '</span>' +
         '<span>结果 ' + esc(it.result_id || '—') + '</span>' +
-        '<span>审核时间 ' + esc(histDate(it.created_at)) + '</span></div>' +
+        '<span>' + (isRuntime ? '流程启动时间' : '审核时间') + ' ' + esc(histDate(it.created_at)) + '</span></div>' +
         '<p class="bill-audit-summary">' + (it.summary ? esc(it.summary) : '暂无审核摘要') + '</p>' +
         '<div class="bill-audit-counts">检查项 ' + histCountText(it.check_count) +
         ' · 拦截 ' + histCountText(it.blocked_count) + ' · 告警 ' + histCountText(it.warned_count) + '</div>' +

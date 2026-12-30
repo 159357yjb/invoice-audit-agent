@@ -11,6 +11,7 @@ import org.activiti.engine.repository.ProcessDefinition;
 import org.activiti.engine.runtime.ProcessInstance;
 import org.activiti.engine.task.Task;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +21,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.nio.charset.StandardCharsets;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -602,9 +606,26 @@ public class ApprovalController {
         sql.append(" ORDER BY r.created_at DESC");
 
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql.toString(), args.toArray());
+        // 审批进行中时 ai_audit_result 尚未归档；仅按 billId 精确查询且无其它筛选、无归档结果时，
+        // 回退读取在途流程变量中的 AI 初审结论，避免污染审核历史视图。
+        boolean runtimeFallback = false;
+        if (rows.isEmpty() && !billId.isEmpty()
+                && verdict.isEmpty() && businessKey.isEmpty() && invoiceNumber.isEmpty()
+                && minAmount == null && maxAmount == null && dateFrom.isEmpty() && dateTo.isEmpty()) {
+            Map<String, Object> runtimeRow = runtimeAiRow(billId);
+            if (runtimeRow != null) {
+                rows.add(runtimeRow);
+                runtimeFallback = true;
+            }
+        }
         List<Map<String, Object>> all = new ArrayList<Map<String, Object>>();
         for (Map<String, Object> row : rows) {
-            all.add(flatten(row));
+            Map<String, Object> item = flatten(row);
+            if (runtimeFallback) {
+                item.put("source", "runtime");
+                item.put("archived", false);
+            }
+            all.add(item);
         }
 
         Collections.sort(all, new Comparator<Map<String, Object>>() {
@@ -717,6 +738,87 @@ public class ApprovalController {
             // report_json 损坏不影响列表：保留基础字段，发票字段留空
         }
         return out;
+    }
+
+    /**
+     * 在途 AI 初审结果行：流程尚未走到 recordPass/recordReject 时，ai_audit_result 尚无归档行，
+     * 但 AiReviewDelegate 已把 auditVerdict / auditSummary / auditReportJson 写入 act_ru_variable。
+     * 优先按流程变量 billId 定位实例（兼容 business_key ≠ bill_id），再按 BUSINESS_KEY_ 兜底。
+     */
+    private Map<String, Object> runtimeAiRow(String billId) {
+        List<Map<String, Object>> insts = jdbcTemplate.queryForList(
+                "SELECT v.PROC_INST_ID_ AS instance_id, p.BUSINESS_KEY_ AS business_key, p.START_TIME_ AS start_time "
+                        + "FROM act_ru_variable v "
+                        + "INNER JOIN act_hi_procinst p ON p.ID_ = v.PROC_INST_ID_ AND p.END_TIME_ IS NULL "
+                        + "WHERE v.NAME_ = 'billId' AND v.TEXT_ = ? "
+                        + "ORDER BY p.START_TIME_ DESC LIMIT 1", billId);
+        if (insts.isEmpty()) {
+            insts = jdbcTemplate.queryForList(
+                    "SELECT p.ID_ AS instance_id, p.BUSINESS_KEY_ AS business_key, p.START_TIME_ AS start_time "
+                            + "FROM act_hi_procinst p WHERE p.END_TIME_ IS NULL AND p.BUSINESS_KEY_ = ? "
+                            + "ORDER BY p.START_TIME_ DESC LIMIT 1", billId);
+        }
+        if (insts.isEmpty()) {
+            return null;
+        }
+        Map<String, Object> inst = insts.get(0);
+        Object instanceId = inst.get("instance_id");
+        List<Map<String, Object>> vars = jdbcTemplate.queryForList(
+                "SELECT NAME_, TEXT_, BYTEARRAY_ID_ FROM act_ru_variable "
+                        + "WHERE PROC_INST_ID_ = ? AND NAME_ IN ('auditVerdict','auditSummary','auditReportJson')",
+                instanceId);
+        String verdict = "";
+        String summary = "";
+        String reportJson = "";
+        Object reportBytesId = null;
+        for (Map<String, Object> v : vars) {
+            String name = nullToEmpty(v.get("NAME_"));
+            String text = nullToEmpty(v.get("TEXT_"));
+            if ("auditVerdict".equals(name)) {
+                verdict = text;
+            } else if ("auditSummary".equals(name)) {
+                summary = text;
+            } else if ("auditReportJson".equals(name)) {
+                reportJson = text;
+                reportBytesId = v.get("BYTEARRAY_ID_");
+            }
+        }
+        if (verdict.isEmpty() && reportJson.isEmpty() && reportBytesId == null) {
+            return null;
+        }
+        if (reportJson.isEmpty() && reportBytesId instanceof Number) {
+            List<byte[]> blobs = jdbcTemplate.query(
+                    "SELECT BYTES_ FROM act_ge_bytearray WHERE ID_ = ?",
+                    new RowMapper<byte[]>() {
+                        @Override
+                        public byte[] mapRow(ResultSet rs, int rowNum) throws SQLException {
+                            return rs.getBytes(1);
+                        }
+                    }, ((Number) reportBytesId).longValue());
+            if (!blobs.isEmpty() && blobs.get(0) != null) {
+                reportJson = new String(blobs.get(0), StandardCharsets.UTF_8);
+            }
+        }
+        List<Map<String, Object>> bills = jdbcTemplate.queryForList(
+                "SELECT invoice_code, invoice_number, issue_date, seller, category, amount, total "
+                        + "FROM invoice_bill WHERE bill_id = ?", billId);
+        Map<String, Object> row = new LinkedHashMap<String, Object>();
+        row.put("result_id", "");
+        row.put("instance_id", instanceId);
+        row.put("bill_id", billId);
+        row.put("business_key", inst.get("business_key"));
+        row.put("verdict", verdict.isEmpty() ? "review" : verdict);
+        row.put("summary", summary);
+        row.put("created_at", inst.get("start_time"));
+        row.put("report_json", reportJson);
+        row.put("human_decision", "");
+        row.put("human_note", "");
+        row.put("human_assignee", "");
+        row.put("human_time", "");
+        if (!bills.isEmpty()) {
+            row.putAll(bills.get(0));
+        }
+        return row;
     }
 
     private static String nullToEmpty(Object value) {
