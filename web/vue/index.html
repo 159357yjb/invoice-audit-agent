@@ -379,18 +379,31 @@ footer.foot code{background:var(--surface-2);padding:1px 5px;border-radius:2px;c
 /* 业务单据详情：键值网格 + 审核信息 */
 .bill-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 26px}
 .bill-detail-grid .kv{display:flex;flex-direction:column;gap:3px;border-bottom:1px solid var(--line-2);padding-bottom:7px;min-width:0}
-.bill-detail-grid .kv .k{font-size:11px;color:var(--muted)}
+.bill-detail-grid .kv dt,.bill-detail-grid .kv dd{margin:0}
+.bill-detail-grid .kv .k{font-size:11px;color:var(--text-2)}
 .bill-detail-grid .kv .v{font-size:13px;color:var(--text);font-weight:600;word-break:break-all}
-.bill-audit-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-size:11px;color:var(--muted);margin-bottom:8px}
-.bill-audit-summary{margin:0 0 10px;font-size:12px;color:var(--text-2);line-height:1.6}
+#bill-detail-verdict{color:var(--text-2);font-weight:600}
+.bill-audit-head-actions{display:flex;align-items:center;gap:12px}
+/* 审核信息分区：A 蓝系 AI 初审结论 / B 紫系人工审批记录（仅局部 class，不改全局令牌） */
+.bill-audit-block{border:1px solid var(--line);border-left:3px solid var(--brand);border-radius:4px;background:var(--brand-soft);padding:11px 14px;margin-bottom:14px}
+.bill-audit-block.ai .audit-block-title{color:var(--brand-dark)}
+.bill-audit-block.human{border-left-color:var(--violet);background:var(--violet-soft)}
+.bill-audit-block.human .audit-block-title{color:var(--ink-violet)}
+.audit-block-title{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;margin:0 0 9px}
+.bill-audit-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-size:11px;color:var(--text-2);margin-bottom:8px}
+.bill-audit-summary{margin:0 0 10px;font-size:12px;color:var(--text);line-height:1.6}
+.bill-audit-counts,.bill-audit-hint{font-size:11px;color:var(--text-2);line-height:1.7;margin:0 0 6px}
+.bill-audit-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.bill-audit-block .trace-body p{color:var(--text-2)}
 /* 单据详情：逐级审批记录时间线 */
-.approval-steps{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
-.approval-steps .step-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.approval-steps{list-style:none;margin:12px 0 0;padding:10px 0 0;border-top:1px solid var(--line)}
+.approval-steps .step-head{display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap}
 .approval-steps .step-head b{font-size:12px;color:var(--text)}
-.approval-steps .step-head .step-order{font-size:10px;font-weight:700;color:var(--brand);background:var(--brand-soft);border-radius:3px;padding:1px 6px}
-.approval-steps .step-who{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--text-2);background:var(--surface-2);border:1px solid var(--line);border-radius:3px;padding:1px 7px;margin-left:6px}
+.approval-steps .step-head .step-order{font-size:10px;font-weight:700;color:var(--ink-violet);background:var(--violet-soft);border-radius:3px;padding:1px 6px}
+.approval-steps .step-who{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--text-2);background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:1px 7px;margin-left:6px}
+.approval-steps .step-who .muted{color:var(--text-2)}
 .approval-steps .step-note{font-size:11px;color:var(--text-2);line-height:1.6;margin:3px 0 0}
-.approval-steps .step-time{font-size:10px;color:var(--muted);margin-left:auto}
+.approval-steps .step-time{font-size:10px;color:var(--text-2);margin-left:auto}
 @media (max-width:760px){.bill-detail-grid{grid-template-columns:1fr}}
 
 /* ============ 业务单据视图：结构化录入表单 + 单据台账（仅新增，不改既有令牌/组件） ============ */
@@ -777,8 +790,10 @@ body.auth-locked .login-shell{display:flex}
           <div class="card-body"><div class="bill-detail-grid" id="bill-detail-info"></div></div>
         </div>
         <div class="card" id="bill-detail-audit-card" hidden style="margin-top:14px">
-          <div class="card-head"><h2><svg class="ico"><use href="#i-shield"/></svg>审核信息</h2><span class="sub" id="bill-detail-verdict"></span></div>
-          <div class="card-body" id="bill-detail-audit"></div>
+          <div class="card-head"><h2><svg class="ico"><use href="#i-shield"/></svg>审核信息</h2>
+            <div class="bill-audit-head-actions"><span class="sub" id="bill-detail-verdict"></span>
+              <button type="button" class="link-btn" id="bill-detail-back">返回列表</button></div></div>
+          <div class="card-body" id="bill-detail-audit" aria-live="polite" aria-atomic="true"></div>
         </div>
       </section>
 
@@ -1243,6 +1258,7 @@ body.auth-locked .login-shell{display:flex}
     billFilter: {keyword: '', category: '', verdict: ''},
     billSeq: 0, billAbort: null, billRecent: [],
     billPane: 'list', billDetailId: '', billDetailSeq: 0, billEditId: '',
+    billDetailLoading: false, billDetailHistoryAbort: null, billDetailStepsAbort: null,
     /* 人工审核工作台状态：数据源仅 gatewayGet('/api/approval/tasks') */
     review: {items: [], page: 1, size: 10, keyword: '', verdict: 'all', loadState: 'idle', error: '',
       selectedId: '', decision: '', seq: 0, reportSeq: 0, inflight: {}},
@@ -2509,7 +2525,21 @@ body.auth-locked .login-shell{display:flex}
   }
 
   /* ---------------------- 业务单据：列表 / 表单 / 详情 三态切换 ---------------------- */
+  function focusBillHeading(el) {
+    if (!el) return;
+    try { el.setAttribute('tabindex', '-1'); el.focus(); } catch (e) {}
+  }
+  function cancelBillDetailLoad() {
+    state.billDetailSeq += 1;
+    if (state.billDetailHistoryAbort) { try { state.billDetailHistoryAbort.abort(); } catch (e) {} }
+    if (state.billDetailStepsAbort) { try { state.billDetailStepsAbort.abort(); } catch (e) {} }
+    state.billDetailHistoryAbort = null;
+    state.billDetailStepsAbort = null;
+    state.billDetailLoading = false;
+  }
   function showBillPane(mode, billId) {
+    var wasDetail = state.billPane === 'detail';
+    if (mode !== 'detail') cancelBillDetailLoad();
     state.billPane = mode;
     var isList = mode === 'list', isForm = mode === 'form', isDetail = mode === 'detail';
     var isEdit = isForm && !!state.billEditId;
@@ -2541,6 +2571,12 @@ body.auth-locked .login-shell{display:flex}
     if (isList) { loadBills(); }
     if (isDetail && billId) { openBillDetail(billId); }
     window.scrollTo(0, 0);
+    if (isDetail) {
+      var backBtn = $('bill-detail-back');
+      if (backBtn) backBtn.focus(); else focusBillHeading($('bill-detail-audit-card h2'));
+    } else if (wasDetail && isList) {
+      focusBillHeading($('bill-page-title'));
+    }
   }
   function billVerdictText(v) { return LABELS[v] || (v ? String(v) : '未审核'); }
   /* 人工终审留痕：读取 history 的 human_decision / human_note / human_assignee / human_time；旧记录无字段则不显示 */
@@ -2561,12 +2597,12 @@ body.auth-locked .login-shell{display:flex}
       '<p>意见：' + esc(note || '（未填写）') + '</p>' +
       '<p>操作人：' + esc(who || '—') + ' · 时间：' + ts + '</p></div></div>';
   }
-  /* 逐级审批记录（approval_step）：展示每一级的审核人、决定、意见、时间 */
+  /* 逐级审批记录（approval_step）：展示每一级的审核人、决定、意见、时间（有序列表语义） */
   function approvalStepsHtml(steps) {
     var list = Array.isArray(steps) ? steps : [];
-    var head = '<div class="approval-steps"><div class="section-title" style="margin:0 0 6px">审批记录（审核人 / 决定 / 意见）</div>';
+    var head = '<div class="section-title" style="margin:0 0 6px">审批记录（审核人 / 决定 / 意见）</div><ol class="approval-steps">';
     if (!list.length) {
-      return head + '<div class="mini-note">暂无人工审批记录，单据尚未进入审批或仍停留在 AI 初审阶段。</div></div>';
+      return head + '<li><div class="bill-audit-hint" style="margin:0">暂无人工审批记录，单据尚未进入审批或仍停留在 AI 初审阶段。</div></li></ol>';
     }
     var rows = list.map(function (s) {
       var approve = String(s.decision || '').toLowerCase() === 'approve';
@@ -2577,32 +2613,116 @@ body.auth-locked .login-shell{display:flex}
       var whoHtml = '<span class="step-who">' + esc(who) +
         (account && account !== who ? ' <span class="mono muted">(' + esc(account) + ')</span>' : '') + '</span>';
       var ts = String(s.created_at || '').replace('T', ' ').slice(0, 19);
-      return '<div class="trace-item"><span class="trace-num human">' + esc(s.step_order || '•') + '</span>' +
+      return '<li class="trace-item"><span class="trace-num human">' + esc(s.step_order || '•') + '</span>' +
         '<div class="trace-body"><div class="step-head"><span class="step-order">第 ' + esc(s.step_order || '-') + ' 级</span>' +
         '<b>' + esc(s.step_name || s.task_def_key || '人工审批') + '</b>' + whoHtml + tag +
         '<span class="step-time">' + esc(ts || '—') + '</span></div>' +
-        '<p class="step-note">审批意见：' + esc(s.note || '（未填写）') + '</p></div></div>';
+        '<p class="step-note">审批意见：' + esc(s.note || '（未填写）') + '</p></div></li>';
     }).join('');
-    return head + rows + '</div>';
+    return head + rows + '</ol>';
+  }
+  /* 详情历史匹配优先级：bill_id 精确 > business_key 精确 > 双向包含 > created_at 最新 */
+  function matchBillAuditItem(items, billId, businessKey) {
+    var list = Array.isArray(items) ? items : [];
+    if (!list.length) return null;
+    var rank = function (it) {
+      var k = String(it && it.business_key != null ? it.business_key : '');
+      if (String(it.bill_id || '') === billId) return 1;
+      if (businessKey && k && k === businessKey) return 2;
+      if (billId && k && (k.indexOf(billId) >= 0 || billId.indexOf(k) >= 0)) return 3;
+      return 4;
+    };
+    var best = null, bestRank = 99;
+    list.forEach(function (it) {
+      var r = rank(it);
+      var newer = !best || String(it.created_at || '') > String(best.created_at || '');
+      if (r < bestRank || (r === bestRank && newer)) { bestRank = r; best = it; }
+    });
+    return best;
+  }
+  /* 无匹配明细时的空态：按单据状态分流，不误导用户重复送审 */
+  function billAuditEmptyHtml(b) {
+    var status = String(b.bill_status || '');
+    if (status === 'pending' || status === 'approving') {
+      return '<div class="bill-audit-hint">单据已录入，尚未完成 AI 初审。</div>' +
+        '<div class="bill-audit-actions"><button type="button" class="btn sm" data-bill-detail-retry>刷新</button></div>';
+    }
+    if (status === 'pass' || status === 'rejected') {
+      return '<div class="bill-audit-hint">单据已有审核状态' +
+        (b.audit_verdict ? '（' + esc(billVerdictText(b.audit_verdict)) + '）' : '') +
+        '，但未关联到 AI 审核明细（归档未匹配）。可前往「审核历史」按单据号核对。</div>';
+    }
+    return '<div class="bill-audit-hint">该单据暂无 AI 审核记录。</div>';
+  }
+  /* 两路独立结果汇总渲染：区块 A 蓝系 AI 初审结论 / 区块 B 紫系人工审批记录 */
+  function renderBillAudit(b, billId, histState, stepsState) {
+    var audit = $('bill-detail-audit'), vTag = $('bill-detail-verdict');
+    if (!audit) return;
+    var items = (histState && histState.ok && histState.data && histState.data.data && histState.data.data.items) || [];
+    var it = histState && histState.ok ? matchBillAuditItem(items, billId, b.business_key) : null;
+    var verdict = it ? it.verdict : (b.audit_verdict || '');
+    if (vTag) vTag.textContent = billVerdictText(verdict);
+    var parts = [];
+    if (!histState) {
+      parts.push('<div class="bill-audit-block ai"><h3 class="audit-block-title">AI 初审结论</h3>' +
+        '<div class="bill-audit-hint">AI 初审结论加载中…</div></div>');
+    } else if (!histState.ok) {
+      parts.push('<div class="bill-audit-block ai"><h3 class="audit-block-title">AI 初审结论</h3>' +
+        '<div class="notice warn">审核结论加载失败：' + esc(reasonOf(histState.error)) +
+        '<div class="bill-audit-actions"><button type="button" class="btn sm" data-bill-detail-retry>重试</button></div></div></div>');
+    } else if (it) {
+      var fails = Array.isArray(it.failed_checks) ? it.failed_checks : [];
+      var failHtml = fails.length ? '<div class="hist-fail-list">' + fails.map(function (f) {
+        var sev = f.severity === 'block' ? 'block' : 'warn';
+        return '<div class="hist-fail-item ' + sev + '"><span class="tag ' + (sev === 'block' ? 'reject' : 'review') + '">' +
+          (sev === 'block' ? '拦截' : '告警') + '</span><span><b>' + esc(f.title || '检查项') + '</b>' +
+          (f.message ? '：' + esc(f.message) : '') + '</span></div>';
+      }).join('') + '</div>' : '';
+      parts.push('<div class="bill-audit-block ai"><h3 class="audit-block-title">AI 初审结论</h3>' +
+        '<div class="bill-audit-meta"><span>结论 ' + histVerdictTag(it.verdict) + '</span>' +
+        '<span>实例 ' + esc(it.instance_id || '—') + '</span>' +
+        '<span>结果 ' + esc(it.result_id || '—') + '</span>' +
+        '<span>审核时间 ' + esc(histDate(it.created_at)) + '</span></div>' +
+        '<p class="bill-audit-summary">' + (it.summary ? esc(it.summary) : '暂无审核摘要') + '</p>' +
+        '<div class="bill-audit-counts">检查项 ' + histCountText(it.check_count) +
+        ' · 拦截 ' + histCountText(it.blocked_count) + ' · 告警 ' + histCountText(it.warned_count) + '</div>' +
+        (failHtml || '<div class="notice">本次审核未发现失败检查项。</div>') + '</div>');
+    } else {
+      parts.push('<div class="bill-audit-block ai"><h3 class="audit-block-title">AI 初审结论</h3>' +
+        billAuditEmptyHtml(b) + '</div>');
+    }
+    if (!stepsState) {
+      parts.push('<div class="bill-audit-block human"><h3 class="audit-block-title">人工审批记录</h3>' +
+        '<div class="bill-audit-hint">审批记录加载中…</div></div>');
+    } else if (!stepsState.ok) {
+      parts.push('<div class="bill-audit-block human"><h3 class="audit-block-title">人工审批记录</h3>' +
+        '<div class="notice warn">审批记录加载失败：' + esc(reasonOf(stepsState.error)) +
+        '<div class="bill-audit-actions"><button type="button" class="btn sm" data-bill-detail-retry>重试</button></div></div></div>');
+    } else {
+      var steps = (stepsState.data && stepsState.data.data && stepsState.data.data.steps) || [];
+      parts.push('<div class="bill-audit-block human"><h3 class="audit-block-title">人工审批记录</h3>' +
+        humanReviewHtml(it) + approvalStepsHtml(steps) + '</div>');
+    }
+    audit.innerHTML = parts.join('');
+    if (histState && stepsState) audit.removeAttribute('aria-busy');
   }
   function openBillDetail(billId) {
+    if (state.billDetailLoading && state.billDetailId === billId) return;
+    cancelBillDetailLoad();
     state.billDetailId = billId;
-    var b = null;
-    for (var i = 0; i < state.bills.items.length; i++) {
-      if (state.bills.items[i].bill_id === billId) { b = state.bills.items[i]; break; }
-    }
+    var b = findBill(billId);
     var info = $('bill-detail-info'), audit = $('bill-detail-audit');
     var idTag = $('bill-detail-id'), vTag = $('bill-detail-verdict');
     if (idTag) idTag.textContent = billId;
     if (!b) {
       if (info) info.innerHTML = '<div class="tbl-empty">未找到该单据，请返回列表刷新后重试。</div>';
-      if (audit) audit.innerHTML = '';
+      if (audit) { audit.innerHTML = ''; audit.removeAttribute('aria-busy'); }
       if (vTag) vTag.textContent = '';
       return;
     }
     function kv(k, v, mono) {
-      return '<div class="kv"><span class="k">' + esc(k) + '</span><span class="v' + (mono ? ' mono' : '') + '">' +
-        esc(v == null || v === '' ? '—' : v) + '</span></div>';
+      return '<dl class="kv"><dt class="k">' + esc(k) + '</dt><dd class="v' + (mono ? ' mono' : '') + '">' +
+        esc(v == null || v === '' ? '—' : v) + '</dd></dl>';
     }
     if (info) info.innerHTML =
       kv('单据 ID', b.bill_id, true) + kv('发票代码', b.invoice_code, true) +
@@ -2618,46 +2738,34 @@ body.auth-locked .login-shell{display:flex}
         '<div style="margin-top:8px"><button class="btn sm primary" data-bill-resubmit="' + esc(b.bill_id || '') + '">编辑重送</button></div></div>';
     }
     if (vTag) vTag.textContent = billVerdictText(b.audit_verdict);
-    if (audit) audit.innerHTML = '<div class="mini-note">审核信息加载中…</div>';
-    var seq = ++state.billDetailSeq;
-    Promise.all([
-      gatewayGet('/api/approval/history', {businessKey: billId}),
-      gatewayGet('/api/approval/steps', {billId: billId}).catch(function () { return {data: {steps: []}}; })
-    ]).then(function (results) {
+    var seq = state.billDetailSeq;
+    state.billDetailLoading = true;
+    if (audit) {
+      audit.setAttribute('aria-busy', 'true');
+      audit.innerHTML = '<div class="bill-audit-block ai"><h3 class="audit-block-title">AI 初审结论</h3>' +
+        '<div class="bill-audit-hint">审核信息加载中…</div></div>' +
+        '<div class="bill-audit-block human"><h3 class="audit-block-title">人工审批记录</h3>' +
+        '<div class="bill-audit-hint">审批记录加载中…</div></div>';
+    }
+    var historyP = gatewayGet('/api/approval/history', {billId: billId, size: HISTORY_SIZE}, 'billDetailHistoryAbort')
+      .then(function (r) { return {ok: true, data: r}; })
+      .catch(function (e) { return {ok: false, error: e}; });
+    var stepsP = gatewayGet('/api/approval/steps', {billId: billId}, 'billDetailStepsAbort')
+      .then(function (r) { return {ok: true, data: r}; })
+      .catch(function (e) { return {ok: false, error: e}; });
+    var histState = null, stepsState = null;
+    function draw() {
       if (seq !== state.billDetailSeq) return;
-      var r = results[0], steps = (results[1] && results[1].data && results[1].data.steps) || [];
-      var items = (r.data && r.data.items) || [], it = null;
-      for (var j = 0; j < items.length; j++) {
-        if (String(items[j].business_key || '').indexOf(billId) >= 0) { it = items[j]; break; }
-      }
-      if (!it) {
-        if (audit) audit.innerHTML = '<div class="notice">该单据暂无审核记录。可在「费用单据审核」页送审后查看结论。</div>' +
-          approvalStepsHtml(steps);
-        if (vTag) vTag.textContent = billVerdictText(b.audit_verdict);
-        return;
-      }
-      var fails = Array.isArray(it.failed_checks) ? it.failed_checks : [];
-      var failHtml = fails.length ? '<div class="hist-fail-list">' + fails.map(function (f) {
-        var sev = f.severity === 'block' ? 'block' : 'warn';
-        return '<div class="hist-fail-item ' + sev + '"><span class="tag ' + (sev === 'block' ? 'reject' : 'review') + '">' +
-          (sev === 'block' ? '拦截' : '告警') + '</span><span><b>' + esc(f.title || '检查项') + '</b>' +
-          (f.message ? '：' + esc(f.message) : '') + '</span></div>';
-      }).join('') + '</div>' : '';
-      if (audit) audit.innerHTML =
-        '<div class="bill-audit-meta"><span>结论 ' + histVerdictTag(it.verdict) + '</span>' +
-        '<span>实例 ' + esc(it.instance_id || '—') + '</span>' +
-        '<span>结果 ' + esc(it.result_id || '—') + '</span>' +
-        '<span>审核时间 ' + esc(histDate(it.created_at)) + '</span></div>' +
-        '<p class="bill-audit-summary">' + (it.summary ? esc(it.summary) : '暂无审核摘要') + '</p>' +
-        '<div class="mini-note" style="margin-bottom:6px">检查项 ' + histCountText(it.check_count) +
-        ' · 拦截 ' + histCountText(it.blocked_count) + ' · 告警 ' + histCountText(it.warned_count) + '</div>' +
-        (failHtml || '<div class="notice">本次审核未发现失败检查项。</div>') +
-        humanReviewHtml(it) +
-        approvalStepsHtml(steps);
-      if (vTag) vTag.textContent = billVerdictText(it.verdict);
-    }).catch(function (e) {
+      renderBillAudit(b, billId, histState, stepsState);
+    }
+    historyP.then(function (r) { if (seq !== state.billDetailSeq) return; histState = r; draw(); });
+    stepsP.then(function (r) { if (seq !== state.billDetailSeq) return; stepsState = r; draw(); });
+    Promise.all([historyP, stepsP]).then(function () {
       if (seq !== state.billDetailSeq) return;
-      if (audit) audit.innerHTML = '<div class="notice warn">审核信息加载失败：' + esc(reasonOf(e)) + '</div>';
+      state.billDetailHistoryAbort = null;
+      state.billDetailStepsAbort = null;
+      state.billDetailLoading = false;
+      draw();
     });
   }
 
@@ -4335,6 +4443,7 @@ body.auth-locked .login-shell{display:flex}
   $('bill-new').addEventListener('click', function () { state.billEditId = ''; resetBillForm(); showBillPane('form'); });
   $('bill-form-back').addEventListener('click', function () { state.billEditId = ''; showBillPane('list'); });
   $('bill-refresh').addEventListener('click', function () { state.bills.page = 1; loadBills(); toast('台账已刷新'); });
+  $('bill-detail-back').addEventListener('click', function () { showBillPane('list'); });
   ['bill-amount', 'bill-tax', 'bill-total'].forEach(function (id) {
     $(id).addEventListener('input', refreshAmountCheck);
   });
@@ -4378,6 +4487,8 @@ body.auth-locked .login-shell{display:flex}
   document.addEventListener('click', function (e) {
     var detail = e.target.closest ? e.target.closest('[data-bill-detail]') : null;
     if (detail) { showBillPane('detail', detail.getAttribute('data-bill-detail')); return; }
+    var detailRetry = e.target.closest ? e.target.closest('[data-bill-detail-retry]') : null;
+    if (detailRetry) { openBillDetail(state.billDetailId); return; }
     var resubmit = e.target.closest ? e.target.closest('[data-bill-resubmit]') : null;
     if (resubmit) { resubmitBill(resubmit.getAttribute('data-bill-resubmit')); return; }
     var retry = e.target.closest ? e.target.closest('#hist-retry') : null;

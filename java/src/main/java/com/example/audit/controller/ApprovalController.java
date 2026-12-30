@@ -551,6 +551,7 @@ public class ApprovalController {
     @GetMapping("/history")
     public Map<String, Object> history(
             @RequestParam(required = false, defaultValue = "") String verdict,
+            @RequestParam(required = false, defaultValue = "") String billId,
             @RequestParam(required = false, defaultValue = "") String businessKey,
             @RequestParam(required = false, defaultValue = "") String invoiceNumber,
             @RequestParam(required = false) Double minAmount,
@@ -561,7 +562,7 @@ public class ApprovalController {
             @RequestParam(required = false, defaultValue = "20") int size) {
 
         StringBuilder sql = new StringBuilder(
-                "SELECT r.result_id, r.instance_id, r.business_key, r.verdict, r.summary, r.report_json, r.created_at, "
+                "SELECT r.result_id, r.instance_id, r.bill_id, r.business_key, r.verdict, r.summary, r.report_json, r.created_at, "
                         + "r.human_decision, r.human_note, r.human_assignee, r.human_time, "
                         + "b.invoice_code, b.invoice_number, b.issue_date, b.seller, b.category, b.amount, b.total "
                         + "FROM ai_audit_result r LEFT JOIN invoice_bill b ON r.bill_id = b.bill_id WHERE 1=1");
@@ -569,6 +570,10 @@ public class ApprovalController {
         if (!verdict.isEmpty()) {
             sql.append(" AND r.verdict = ?");
             args.add(verdict);
+        }
+        if (!billId.isEmpty()) {
+            sql.append(" AND r.bill_id = ?");
+            args.add(billId);
         }
         if (!businessKey.isEmpty()) {
             sql.append(" AND r.business_key LIKE ?");
@@ -653,6 +658,7 @@ public class ApprovalController {
         Map<String, Object> out = new LinkedHashMap<String, Object>();
         out.put("result_id", row.get("result_id"));
         out.put("instance_id", row.get("instance_id"));
+        out.put("bill_id", nullToEmpty(row.get("bill_id")));
         out.put("business_key", row.get("business_key"));
         out.put("verdict", row.get("verdict"));
         out.put("summary", row.get("summary"));
