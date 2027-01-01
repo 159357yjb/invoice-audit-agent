@@ -55,6 +55,25 @@ function lint(xml, label) {
     });
   });
 
+  // 规则2b 三级审批链硬性校验：禁止旧单级节点，三个 defKey 与 assignee 变量必须齐备
+  const getAttr = (attrs, name) => { const a = new RegExp(name + '="([^"]*)"').exec(attrs); return a ? a[1].trim() : ''; };
+  const userTasks = tagOf(xml, 'userTask');
+  const legacySingle = 'manual' + 'Review';
+  userTasks.forEach(ut => {
+    const uid = ut.id || '';
+    const assignee = getAttr(ut.attrs, 'activiti:assignee');
+    if (uid === legacySingle || assignee === 'reviewer') {
+      err('检测到旧单级审批节点 ' + (uid || '?') + '，必须改为三级串行');
+    }
+  });
+  [['managerReview', '${managerAssignee}'], ['financeReview', '${financeAssignee}'], ['cashierReview', '${cashierAssignee}']]
+    .forEach(([defKey, expected]) => {
+      const found = userTasks.find(ut => ut.id === defKey);
+      if (!found) { err('缺少三级审批节点 ' + defKey); return; }
+      const a = getAttr(found.attrs, 'activiti:assignee');
+      if (a !== expected) err('节点 ' + defKey + ' 的 assignee 必须为 ' + expected + '（当前：' + (a || '空') + '）');
+    });
+
   // 规则3 审核结论网关三分支齐全
   tagOf(xml, 'exclusiveGateway').forEach(gw => {
     const gid = gw.id;

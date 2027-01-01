@@ -44,15 +44,16 @@ public class BillController {
             return ApiResult.error("发票号码、销售方、金额、价税合计为必填项", "bill-create").toMap();
         }
         String code = str(p.get("invoice_code"));
+        String department = str(p.get("department"));
         String billId = "bill-" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
         String fingerprint = fingerprint(code, number);
         Double tax = d0(p.get("tax"));
         jdbc.update(
                 "INSERT INTO invoice_bill (bill_id, invoice_code, invoice_number, issue_date, seller, seller_tax_id, "
-                        + "buyer, buyer_tax_id, category, amount, tax, total, source, extractor, fingerprint) "
-                        + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        + "buyer, buyer_tax_id, category, department, amount, tax, total, source, extractor, fingerprint) "
+                        + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 billId, code, number, str(p.get("issue_date")), seller, str(p.get("seller_tax_id")),
-                str(p.get("buyer")), str(p.get("buyer_tax_id")), str(p.get("category")),
+                str(p.get("buyer")), str(p.get("buyer_tax_id")), str(p.get("category")), department,
                 amount, tax, total, "manual", "form", fingerprint);
 
         Map<String, Object> data = new LinkedHashMap<String, Object>();
@@ -65,6 +66,7 @@ public class BillController {
         data.put("buyer", str(p.get("buyer")));
         data.put("buyer_tax_id", str(p.get("buyer_tax_id")));
         data.put("category", str(p.get("category")));
+        data.put("department", department);
         data.put("amount", amount);
         data.put("tax", tax);
         data.put("total", total);
@@ -91,13 +93,14 @@ public class BillController {
             return ApiResult.error("单据不存在：" + billId, "bill-update").toMap();
         }
         String code = str(p.get("invoice_code"));
+        String department = str(p.get("department"));
         Double tax = d0(p.get("tax"));
         String fingerprint = fingerprint(code, number);
         jdbc.update(
                 "UPDATE invoice_bill SET invoice_code=?, invoice_number=?, issue_date=?, seller=?, seller_tax_id=?, "
-                        + "buyer=?, buyer_tax_id=?, category=?, amount=?, tax=?, total=?, fingerprint=? WHERE bill_id=?",
+                        + "buyer=?, buyer_tax_id=?, category=?, department=?, amount=?, tax=?, total=?, fingerprint=? WHERE bill_id=?",
                 code, number, str(p.get("issue_date")), seller, str(p.get("seller_tax_id")),
-                str(p.get("buyer")), str(p.get("buyer_tax_id")), str(p.get("category")),
+                str(p.get("buyer")), str(p.get("buyer_tax_id")), str(p.get("category")), department,
                 amount, tax, total, fingerprint, billId);
 
         Map<String, Object> data = new LinkedHashMap<String, Object>();
@@ -110,6 +113,7 @@ public class BillController {
         data.put("buyer", str(p.get("buyer")));
         data.put("buyer_tax_id", str(p.get("buyer_tax_id")));
         data.put("category", str(p.get("category")));
+        data.put("department", department);
         data.put("amount", amount);
         data.put("tax", tax);
         data.put("total", total);
@@ -122,6 +126,7 @@ public class BillController {
     public Map<String, Object> list(
             @RequestParam(required = false, defaultValue = "") String keyword,
             @RequestParam(required = false, defaultValue = "") String category,
+            @RequestParam(required = false, defaultValue = "") String department,
             @RequestParam(required = false, defaultValue = "") String verdict,
             @RequestParam(required = false, defaultValue = "1") int page,
             @RequestParam(required = false, defaultValue = "20") int size) {
@@ -139,6 +144,10 @@ public class BillController {
             where.append(" AND b.category = ?");
             args.add(category);
         }
+        if (!department.isEmpty()) {
+            where.append(" AND b.department = ?");
+            args.add(department);
+        }
         if (!verdict.isEmpty()) {
             where.append(" AND EXISTS (SELECT 1 FROM ai_audit_result r WHERE r.bill_id=b.bill_id AND r.verdict=?)");
             args.add(verdict);
@@ -153,7 +162,7 @@ public class BillController {
         int from = Math.min((page - 1) * size, total);
 
         String sql = "SELECT b.bill_id, b.invoice_code, b.invoice_number, b.issue_date, b.seller, b.seller_tax_id, "
-                + "b.buyer, b.buyer_tax_id, b.category, b.amount, b.tax, b.total, b.source, b.extractor, "
+                + "b.buyer, b.buyer_tax_id, b.category, b.department, b.amount, b.tax, b.total, b.source, b.extractor, "
                 + "b.fingerprint, b.created_at, b.bill_status, b.reject_reason, b.rejected_at, b.last_instance_id, "
                 + "(SELECT r.verdict FROM ai_audit_result r WHERE r.bill_id=b.bill_id ORDER BY r.created_at DESC LIMIT 1) AS audit_verdict, "
                 + "(SELECT r.business_key FROM ai_audit_result r WHERE r.bill_id=b.bill_id ORDER BY r.created_at DESC LIMIT 1) AS business_key "
@@ -166,6 +175,7 @@ public class BillController {
             if (norm.get("audit_verdict") == null) norm.put("audit_verdict", "");
             if (norm.get("business_key") == null) norm.put("business_key", "");
             if (norm.get("reject_reason") == null) norm.put("reject_reason", "");
+            if (norm.get("department") == null) norm.put("department", "");
             rows.add(norm);
         }
 

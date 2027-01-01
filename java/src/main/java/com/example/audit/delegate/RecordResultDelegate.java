@@ -175,12 +175,14 @@ public class RecordResultDelegate implements JavaDelegate {
             if (!existingBillId.isEmpty() && billExists(existingBillId)) {
                 List<Map<String, Object>> existing = jdbcTemplate.queryForList(
                         "SELECT invoice_code, invoice_number, issue_date, seller, seller_tax_id, " +
-                                " buyer, buyer_tax_id, category, amount, tax, total FROM invoice_bill WHERE bill_id=?",
+                                " buyer, buyer_tax_id, category, department, amount, tax, total FROM invoice_bill WHERE bill_id=?",
                         existingBillId);
                 Map<String, Object> cur = existing.isEmpty() ? new java.util.HashMap<String, Object>() : existing.get(0);
+                String deptFromAiOrVar = nonEmpty(s(inv.get("department")), s(execution.getVariable("department")));
                 jdbcTemplate.update(
                         "UPDATE invoice_bill SET invoice_code=?, invoice_number=?, issue_date=?, seller=?, " +
-                                " seller_tax_id=?, buyer=?, buyer_tax_id=?, category=?, amount=?, tax=?, total=?, " +
+                                " seller_tax_id=?, buyer=?, buyer_tax_id=?, category=?, department=?, " +
+                                "amount=?, tax=?, total=?, " +
                                 " extractor=?, fingerprint=? WHERE bill_id=?",
                         nonEmpty(s(inv.get("code")), s(cur.get("invoice_code"))),
                         nonEmpty(s(inv.get("number")), s(cur.get("invoice_number"))),
@@ -190,6 +192,7 @@ public class RecordResultDelegate implements JavaDelegate {
                         nonEmpty(s(inv.get("buyer")), s(cur.get("buyer"))),
                         nonEmpty(s(inv.get("buyer_tax_id")), s(cur.get("buyer_tax_id"))),
                         nonEmpty(s(inv.get("category")), s(cur.get("category"))),
+                        nonEmpty(deptFromAiOrVar, s(cur.get("department"))),
                         positive(d(inv.get("amount")), cur.get("amount")),
                         nonNegative(d(inv.get("tax")), cur.get("tax")),
                         positive(d(inv.get("total")), cur.get("total")),
@@ -203,12 +206,13 @@ public class RecordResultDelegate implements JavaDelegate {
             jdbcTemplate.update(
                     "INSERT INTO invoice_bill " +
                             "(bill_id, invoice_code, invoice_number, issue_date, seller, seller_tax_id, " +
-                            " buyer, buyer_tax_id, category, amount, tax, total, source, extractor, fingerprint) " +
-                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            " buyer, buyer_tax_id, category, department, amount, tax, total, source, extractor, fingerprint) " +
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     billId,
                     s(inv.get("code")), s(inv.get("number")), s(inv.get("issue_date")),
                     s(inv.get("seller")), s(inv.get("seller_tax_id")),
                     s(inv.get("buyer")), s(inv.get("buyer_tax_id")), s(inv.get("category")),
+                    nonEmpty(s(inv.get("department")), s(execution.getVariable("department"))),
                     d(inv.get("amount")), d(inv.get("tax")), d(inv.get("total")),
                     s(inv.get("source")), s(inv.get("extractor")), s(inv.get("fingerprint")));
             return billId;

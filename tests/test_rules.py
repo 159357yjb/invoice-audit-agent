@@ -6,6 +6,7 @@ import sys
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -16,6 +17,7 @@ from invoice_audit.extractor import RegexExtractor, normalize_date  # noqa: E402
 from invoice_audit.models import Invoice  # noqa: E402
 from invoice_audit.policy import PolicyStore  # noqa: E402
 from invoice_audit.report import to_json, to_markdown  # noqa: E402
+from invoice_audit import rules as rules_module  # noqa: E402
 
 TODAY = date(2026, 12, 5)
 
@@ -129,6 +131,37 @@ class PolicyTests(unittest.TestCase):
         parsed = json.loads(to_json(report))
         self.assertEqual(parsed["verdict"], "pass")
         self.assertEqual(len(parsed["checks"]), 8)
+
+
+class DateResolutionTests(unittest.TestCase):
+    """回归：长驻服务不能复用 RuleEngine 构造时冻结的日期。"""
+
+    def test_run_uses_business_today_not_construction_day(self):
+        class FrozenDate(date):
+            @classmethod
+            def today(cls):
+                return cls(2020, 1, 1)
+
+        with patch.object(rules_module, "date", FrozenDate):
+            engine = rules_module.RuleEngine()
+        # 兼容属性保留构造日，但 run() 不应使用它
+        self.assertEqual(engine.today, date(2020, 1, 1))
+        self.assertIsNone(engine.fixed_today)
+
+        payload = dict(sample("normal"), issue_date="2026-11-20")
+        invoice = RegexExtractor().extract(payload)
+        with patch.object(rules_module, "business_today", return_value=date(2026, 12, 5)):
+            checks = {item.rule: item for item in engine.run(invoice)}
+            self.assertTrue(checks["issue_date"].passed)
+
+        # 同一个引擎实例跨天后再次 run()，应采用新的业务日期
+        with patch.object(rules_module, "business_today", return_value=date(2026, 12, 25)):
+            checks2 = {item.rule: item for item in engine.run(invoice)}
+            self.assertEqual(checks2["issue_date"].evidence["age_days"], 35)
+
+    def test_business_today_uses_shanghai_timezone(self):
+        self.assertEqual(rules_module.CN_TZ.utcoffset(None), rules_module.timedelta(hours=8))
+        self.assertIsInstance(rules_module.business_today(), date)
 
 
 if __name__ == "__main__":

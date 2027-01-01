@@ -35,7 +35,7 @@
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Optional, Set
 
 from .models import CheckResult, Invoice, Severity
@@ -47,6 +47,14 @@ USCC_CHARSET = set("0123456789ABCDEFGHJKLMNPQRTUWXY")
 # 建议统一按「分」为整数传输，或在业务侧再复算一次勾稽。
 AMOUNT_TOLERANCE = 0.02
 DEFAULT_MAX_AGE_DAYS = 90
+
+# 与 MySQL serverTimezone=Asia/Shanghai 及前端保持一致的固定 +08:00 时区
+CN_TZ = timezone(timedelta(hours=8))
+
+
+def business_today() -> date:
+    """当前业务日期（Asia/Shanghai）。每次 run() 调用时求值，避免长驻进程冻结日期。"""
+    return datetime.now(CN_TZ).date()
 
 _REQUIRED = (
     ("code", "发票代码"),
@@ -283,6 +291,9 @@ class RuleEngine:
         max_age_days: int = DEFAULT_MAX_AGE_DAYS,
     ) -> None:
         self.policy = policy or PolicyStore()
+        # 仅作为测试注入的「固定今天」；未注入时由 run() 每次动态取 business_today()
+        self.fixed_today = today
+        # 兼容旧属性：保留构造当天的系统日期，但 run() 绝不使用它
         self.today = today or date.today()
         self.max_age_days = max_age_days
         # 查重指纹库：从 history.json 载入的初始集合，只存活于本进程。
@@ -304,5 +315,6 @@ class RuleEngine:
         规则之间通过这个 ctx 共享状态（主要是查重指纹）。
         这里只产出明细，不判最终结论 —— 映射在 agent.py / workflow.py。
         """
-        ctx = RuleContext(self.policy, self.seen, self.today, self.max_age_days)
+        effective_today = self.fixed_today or business_today()
+        ctx = RuleContext(self.policy, self.seen, effective_today, self.max_age_days)
         return [rule(invoice, ctx) for rule in RULES]

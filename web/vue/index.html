@@ -13,12 +13,12 @@
   --nav:#14243c;--nav-2:#1b3150;--nav-text:#a9bad2;--nav-active:#fff;
   --brand:#1c62c4;--brand-dark:#14509f;--brand-soft:#eaf2fd;
   --bg:#f1f4f8;--surface:#fff;--surface-2:#f7f9fc;--line:#e3e8f0;--line-2:#edf1f6;
-  --text:#1d2738;--text-2:#4a5769;--muted:#8492a6;--white:#fff;
+  --text:#1d2738;--text-2:#4a5769;--muted:#5F6D80;--white:#fff;
   --ok:#128a5b;--ok-soft:#e6f6ee;--warn:#c07a10;--warn-soft:#fdf3e0;
   --violet:#6f5bd0;--violet-soft:#efeafb;--teal:#0e8f82;--teal-soft:#e6f5f3;
   --risk:#cf3f45;--risk-soft:#fdecec;--info:#1c62c4;--info-soft:#eaf2fd;
   --idle:#7b8798;--idle-soft:#eef1f5;
-  --ink-ok:#0d6e49;--ink-warn:#8a5b0d;--ink-reject:#a83238;--ink-violet:#5743b0;
+  --ink-ok:#0d6e49;--ink-warn:#8a5b0d;--ink-reject:#a83238;--ink-violet:#5743b0;--ink-idle:#546074;
   --dur-fast:120ms;--dur-base:160ms;--dur-drawer:200ms;--ease-std:cubic-bezier(.2,.7,.3,1);
   --shadow:0 1px 2px rgba(20,36,60,.06);--shadow-lg:0 12px 32px rgba(20,36,60,.18);
 }
@@ -40,7 +40,7 @@ a{color:var(--brand);text-decoration:none}
 .side-logo b{font-size:13px;font-weight:600;letter-spacing:.2px;white-space:nowrap}
 .side-logo small{display:block;font-size:10px;color:#8fa6c4;letter-spacing:.6px;font-weight:400}
 .side-scroll{flex:1;overflow-y:auto;padding:12px 0 24px}
-.nav-group{padding:14px 16px 6px;font-size:10px;letter-spacing:1.2px;color:#6f86a6;text-transform:uppercase;font-weight:600}
+.nav-group{padding:14px 16px 6px;font-size:10px;letter-spacing:1.2px;color:#8FA6C4;text-transform:uppercase;font-weight:600}
 .nav-item{display:flex;align-items:center;gap:10px;height:38px;padding:0 16px;color:var(--nav-text);font-size:13px;cursor:pointer;border-left:3px solid transparent;user-select:none;width:100%;background:transparent;border-top:0;border-right:0;border-bottom:0;font-family:inherit;text-align:left}
 .nav-item[hidden]{display:none}
 .nav-item:hover{background:rgba(255,255,255,.05);color:#e6eefb}
@@ -50,7 +50,7 @@ a{color:var(--brand);text-decoration:none}
 .side-foot{padding:12px 16px;border-top:1px solid rgba(255,255,255,.08);font-size:10px;color:#7d93b1;line-height:1.7;flex:none}
 .side-foot b{color:#b9c9e0;font-weight:600}
 .main{margin-left:220px;flex:1;min-width:0;display:flex;flex-direction:column}
-.topbar{height:56px;flex:none;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;padding:0 20px;position:sticky;top:0;z-index:20}
+.topbar{height:56px;flex:none;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;padding:0 20px;position:sticky;top:0;z-index:20;flex-wrap:wrap}
 .crumb{font-size:12px;color:var(--muted);white-space:nowrap}
 .crumb b{color:var(--text-2);font-weight:600}
 .top-search{position:relative;width:260px;margin-left:8px}
@@ -58,7 +58,7 @@ a{color:var(--brand);text-decoration:none}
 .top-search input{width:100%;height:32px;border:1px solid var(--line);border-radius:4px;background:var(--surface-2);padding:0 10px 0 30px;font-size:12px;outline:none}
 .top-search input:focus{background:#fff;border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft)}
 .top-right{margin-left:auto;display:flex;align-items:center;gap:12px}
-.env{font-size:11px;color:var(--warn);background:var(--warn-soft);border:1px solid #f3ddb0;border-radius:3px;padding:3px 8px;white-space:nowrap}
+.env{font-size:11px;color:var(--ink-warn);background:var(--warn-soft);border:1px solid #f3ddb0;border-radius:3px;padding:3px 8px;white-space:nowrap}
 .conn-pill{display:flex;align-items:center;gap:7px;font-size:12px;padding:5px 10px;border:1px solid var(--line);border-radius:16px;background:var(--surface-2);white-space:nowrap;cursor:pointer}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--idle);flex:none}
 .dot.live{background:var(--ok);box-shadow:0 0 0 3px rgba(18,138,91,.14)}
@@ -117,14 +117,14 @@ textarea.ctl{height:auto;padding:9px;line-height:1.7;resize:vertical}
 input.ctl.invalid,select.ctl.invalid{border-color:var(--risk);box-shadow:0 0 0 2px var(--risk-soft)}
 .tag{display:inline-flex;align-items:center;gap:5px;font-size:11px;border-radius:3px;padding:2px 7px;white-space:nowrap;line-height:18px}
 .tag .dot{width:6px;height:6px}
-.tag.pass{color:var(--ok);background:var(--ok-soft)}
-.tag.review{color:var(--warn);background:var(--warn-soft)}
-.tag.reject{color:var(--risk);background:var(--risk-soft)}
-.tag.pending{color:var(--idle);background:var(--idle-soft)}
+.tag.pass{color:var(--ink-ok);background:var(--ok-soft)}
+.tag.review{color:var(--ink-warn);background:var(--warn-soft)}
+.tag.reject{color:var(--ink-reject);background:var(--risk-soft)}
+.tag.pending{color:var(--ink-idle);background:var(--idle-soft)}
 .tag.info{color:var(--info);background:var(--info-soft)}
-.risk-high{color:var(--risk);font-weight:600}
-.risk-mid{color:var(--warn);font-weight:600}
-.risk-low{color:var(--ok)}
+.risk-high{color:var(--ink-reject);font-weight:600}
+.risk-mid{color:var(--ink-warn);font-weight:600}
+.risk-low{color:var(--ink-ok)}
 .grid{display:grid;gap:14px}
 .g-12{grid-template-columns:repeat(12,minmax(0,1fr))}
 .span-3{grid-column:span 3}.span-4{grid-column:span 4}.span-5{grid-column:span 5}
@@ -152,7 +152,7 @@ input.ctl.invalid,select.ctl.invalid{border-color:var(--risk);box-shadow:0 0 0 2
 .kpi .value{font-size:26px;font-weight:600;line-height:1.25;margin:6px 0 2px;letter-spacing:-.5px}
 .kpi .value small{font-size:12px;font-weight:400;color:var(--muted);margin-left:3px}
 .kpi .foot{font-size:11px;color:var(--muted)}
-.kpi .foot b{color:var(--ok);font-weight:600}
+.kpi .foot b{color:var(--ink-ok);font-weight:600}
 .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--line-2);background:var(--surface-2)}
 .toolbar .field{flex-direction:row;align-items:center;gap:6px}
 .toolbar .field label{white-space:nowrap}
@@ -260,14 +260,29 @@ table.tbl .amount{font-weight:600}
 .chip{border:1px solid var(--line);background:var(--surface-2);color:var(--text-2);border-radius:12px;padding:3px 10px;font-size:11px;cursor:pointer}
 .chip:hover{border-color:var(--brand);color:var(--brand);background:var(--brand-soft)}
 .mode-switch{display:flex;align-items:center;gap:10px}
-.switch{width:38px;height:20px;border-radius:10px;background:#c9d2e0;position:relative;cursor:pointer;flex:none;transition:.15s}
-.switch:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;background:#fff;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.15s}
+.switch{width:38px;height:20px;border-radius:10px;background:#c9d2e0;position:relative;cursor:pointer;flex:none;transition:background-color var(--dur-fast) var(--ease-std);border:0;padding:0}
+.switch:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;background:#fff;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform var(--dur-fast) var(--ease-std)}
 .switch.on{background:var(--brand)}
-.switch.on:after{left:20px}
+.switch.on:after{transform:translateX(18px)}
 .flow-chain{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 0}
 .flow-node{border:1px solid var(--line);background:var(--surface-2);border-radius:3px;padding:6px 10px;font-size:11px;white-space:nowrap}
 .flow-node b{display:block;font-weight:600;font-size:11px}
-.flow-node small{color:var(--muted);font-size:10px}
+.flow-node small{color:var(--text-2);font-size:10px}
+.flow-node.active{border-left:3px solid var(--violet);background:var(--violet-soft)}
+.flow-node.active b{color:var(--ink-violet)}
+/* 审批规则视图：仅在既有 .pal-item/.tag/.notice 之上叠加局部类 */
+.tpl-card{display:block;padding:9px 10px;margin-bottom:7px;cursor:pointer}
+.tpl-card b{display:block;font-size:12px}
+.tpl-card small{margin-left:0;display:block;margin-top:2px}
+.tpl-card .flow-chain{padding:5px 0 0;gap:3px}
+.tpl-card .flow-node{padding:3px 6px;font-size:10px}
+.tpl-card .tag{margin-left:6px}
+.rule-fallback-row{background:var(--surface-2)}
+.rule-fallback-row td{border-left:3px solid var(--idle)}
+.rule-assignee-chain{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--text-2);white-space:nowrap}
+.rule-assignee-chain span{display:inline-flex;align-items:center;gap:4px}
+.rule-assignee-chain .mono{color:var(--ink-violet)}
+.confirm-box.wide{max-width:560px}
 .flow-arrow{color:#b3bfce;font-size:12px}
 .endpoint{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line-2);font-size:11px}
 .endpoint:last-child{border-bottom:none}
@@ -334,6 +349,7 @@ footer.foot code{background:var(--surface-2);padding:1px 5px;border-radius:2px;c
 .review-item p{margin:4px 0 0;color:var(--muted);font-size:11px}
 .confirm-box{max-width:420px;width:calc(100% - 32px);background:var(--surface);border-radius:4px;box-shadow:var(--shadow-lg);padding:18px}
 .confirm-box h2{font-size:15px;font-weight:600;margin:0 0 8px}.confirm-box p{font-size:12px;color:var(--text-2);line-height:1.7;margin:0 0 16px}
+.mask.confirm-mask{z-index:45}
 .mask.confirm-mask.show{display:flex;align-items:center;justify-content:center}
 .mask.confirm-mask.show .confirm-box{animation:confirm-in var(--dur-base) var(--ease-std) both}
 @keyframes confirm-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
@@ -342,11 +358,11 @@ footer.foot code{background:var(--surface-2);padding:1px 5px;border-radius:2px;c
 .toast.show{animation:toast-in var(--dur-fast) var(--ease-std) both}
 @keyframes toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-.review-item:focus-visible,.review-option:focus-visible,.chip:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 @media(max-width:1100px){.review-layout{grid-template-columns:1fr}}
 @media(max-width:1280px){.span-3{grid-column:span 6}.span-4{grid-column:span 6}.span-5{grid-column:span 6}.span-7,.span-8,.span-9{grid-column:span 12}}
 @media(max-width:1080px){.sidebar{width:60px}.side-logo .txt,.nav-item .txt,.nav-group,.side-foot{display:none}.side-logo{justify-content:center;padding:0}.nav-item{justify-content:center;padding:0;border-left-width:3px}.main{margin-left:60px}.top-search{width:180px}}
 @media(max-width:760px){.grid>div{grid-column:span 12!important}.top-search,.env,.user b,.user small{display:none}.content{padding:14px}.drawer{width:100vw}.pager{flex-wrap:wrap}.stat-line.hist-stats{gap:6px 14px}}
+@media(hover:none){.btn,.link-btn,.nav-item,.subtab,.act-tab,.drawer-tab,.chip,.conn-pill,.icon-btn,input.ctl,select.ctl,textarea.ctl{min-height:40px}}
 
 /* ============ 审核历史视图：新增类（不改动任何既有令牌与组件） ============ */
 /* 仅读屏可见：绝不能用 display:none，否则 aria-live 被移出可访问性树 */
@@ -357,8 +373,8 @@ footer.foot code{background:var(--surface-2);padding:1px 5px;border-radius:2px;c
 .stat-line.hist-stats{justify-content:flex-start;align-items:center;gap:6px 22px;flex-wrap:wrap;padding:9px 12px;border-bottom:1px solid var(--line-2);background:var(--surface)}
 .stat-line.hist-stats span{color:var(--muted)}
 .stat-line.hist-stats b{color:var(--text-2)}
-/* 键盘焦点环：仅新增规则，不改变 .ctl 既有的 focus box-shadow */
-:is(.btn,.link-btn,.nav-item):focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+/* 键盘焦点环：全局覆盖所有可交互元素，不改变 .ctl 既有的 focus box-shadow */
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .hist-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;border-radius:3px;padding:2px 8px;color:var(--ok);background:var(--ok-soft);border:1px solid var(--line);white-space:nowrap;vertical-align:middle;margin-left:8px}
 .hist-badge .dot{width:6px;height:6px;background:currentColor;flex:none}
 .hist-cell-main{color:var(--text-2)}
@@ -559,12 +575,12 @@ body.auth-locked .login-shell{display:flex}
       <span class="txt"><b>智能费用审核平台</b><small>INVOICE AUDIT CONSOLE</small></span>
     </div>
     <nav class="side-scroll" id="nav">
-      <button type="button" class="nav-item active" data-nav="dashboard" data-view="dashboard" title="工作台"><svg class="ico"><use href="#i-grid"/></svg><span class="txt">工作台</span></button>
-      <button type="button" class="nav-item" data-nav="review" data-view="review" title="人工审核"><svg class="ico"><use href="#i-task"/></svg><span class="txt">人工审核</span><span class="badge" id="nav-review-badge" hidden>0</span></button>
-      <button type="button" class="nav-item" data-nav="workdocs" data-view="bills" title="单据审核"><svg class="ico"><use href="#i-file"/></svg><span class="txt">单据审核</span><span class="badge" id="nav-todo" hidden>0</span></button>
-      <button type="button" class="nav-item" data-nav="smart" data-view="ai" title="智能服务"><svg class="ico"><use href="#i-cpu"/></svg><span class="txt">智能服务</span></button>
-      <button type="button" class="nav-item" data-nav="process" data-view="flow" title="流程中心"><svg class="ico"><use href="#i-flow"/></svg><span class="txt">流程中心</span></button>
-      <button type="button" class="nav-item" data-nav="system" data-view="settings" title="系统"><svg class="ico"><use href="#i-plug"/></svg><span class="txt">系统</span></button>
+      <button type="button" class="nav-item active" data-nav="dashboard" data-view="dashboard" title="工作台"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg><span class="txt">工作台</span></button>
+      <button type="button" class="nav-item" data-nav="review" data-view="review" title="人工审核"><svg class="ico" aria-hidden="true"><use href="#i-task"/></svg><span class="txt">人工审核</span><span class="badge" id="nav-review-badge" hidden>0</span></button>
+      <button type="button" class="nav-item" data-nav="workdocs" data-view="bills" title="单据审核"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><span class="txt">单据审核</span><span class="badge" id="nav-todo" hidden>0</span></button>
+      <button type="button" class="nav-item" data-nav="smart" data-view="ai" title="智能服务"><svg class="ico" aria-hidden="true"><use href="#i-cpu"/></svg><span class="txt">智能服务</span></button>
+      <button type="button" class="nav-item" data-nav="process" data-view="flow" title="流程中心"><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg><span class="txt">流程中心</span></button>
+      <button type="button" class="nav-item" data-nav="system" data-view="settings" title="系统"><svg class="ico" aria-hidden="true"><use href="#i-plug"/></svg><span class="txt">系统</span></button>
     </nav>
     <div class="side-foot"><b>演示环境 v0.1.0</b><br>全部单据与制度均为合成数据<br>MIT · 零第三方依赖</div>
   </aside>
@@ -574,15 +590,15 @@ body.auth-locked .login-shell{display:flex}
     <header class="topbar">
       <div class="crumb">费用管理 / <b id="crumb">费用单据审核</b></div>
       <div class="top-search">
-        <svg class="ico"><use href="#i-search"/></svg>
+        <svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>
         <input id="global-search" placeholder="搜索单据编号 / 发票号 / 经办人" spellcheck="false">
       </div>
       <div class="top-right">
         <span class="env">本地演示环境 · 合成数据</span>
-        <div class="conn-pill" id="conn-pill" title="点击查看接口与集成">
+        <button type="button" class="conn-pill" id="conn-pill" title="点击查看接口与集成" aria-label="后端连接状态，点击查看接口与集成">
           <span class="dot" id="conn-dot"></span><span id="conn-label">检测中</span>
-        </div>
-        <button class="icon-btn" id="btn-bell" title="我的待办"><svg class="ico"><use href="#i-bell"/></svg><span class="badge" id="bell-badge" hidden>0</span></button>
+        </button>
+        <button class="icon-btn" id="btn-bell" title="我的待办"><svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg><span class="badge" id="bell-badge" hidden>0</span></button>
         <div class="user"><span class="avatar" id="user-avatar">审</span><span><b id="user-name">审核专员</b><small id="user-role">财务共享中心</small></span><button class="link-btn" id="btn-logout" type="button" title="退出登录">退出</button></div>
       </div>
     </header>
@@ -595,33 +611,33 @@ body.auth-locked .login-shell{display:flex}
         <div class="page-head">
           <div><h1>工作台概览</h1><p>真实业务单据与审核结论由 8081 网关提供</p></div>
           <div class="head-actions">
-            <button class="btn" id="btn-dash-refresh"><svg class="ico"><use href="#i-refresh"/></svg>刷新</button>
-            <button class="btn primary" id="btn-dash-new"><svg class="ico"><use href="#i-plus"/></svg>发起送审</button>
+            <button class="btn" id="btn-dash-refresh"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>刷新</button>
+            <button class="btn primary" id="btn-dash-new"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>发起送审</button>
           </div>
         </div>
         <div class="grid g-12" style="margin-bottom:14px">
-          <div class="span-3"><div class="kpi"><div class="label">单据总量 <svg class="ico"><use href="#i-file"/></svg></div><div class="value num" id="kpi-total">0</div><div class="foot">当前会话内台账记录</div></div></div>
-          <div class="span-3"><div class="kpi k-ok"><div class="label">审核通过 <svg class="ico"><use href="#i-check"/></svg></div><div class="value num" id="kpi-pass">0</div><div class="foot">通过率 <b id="kpi-rate">0%</b></div></div></div>
-          <div class="span-3"><div class="kpi k-warn"><div class="label">待人工复核 <svg class="ico"><use href="#i-clock"/></svg></div><div class="value num" id="kpi-review">0</div><div class="foot">需人工介入后放行</div></div></div>
-          <div class="span-3"><div class="kpi k-risk"><div class="label">规则拦截 <svg class="ico"><use href="#i-alert"/></svg></div><div class="value num" id="kpi-reject">0</div><div class="foot">查重 / 额度 / 时效等命中</div></div></div>
+          <div class="span-3"><div class="kpi"><div class="label">单据总量 <svg class="ico" aria-hidden="true"><use href="#i-file"/></svg></div><div class="value num" id="kpi-total">0</div><div class="foot">当前会话内台账记录</div></div></div>
+          <div class="span-3"><div class="kpi k-ok"><div class="label">审核通过 <svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></div><div class="value num" id="kpi-pass">0</div><div class="foot">通过率 <b id="kpi-rate">0%</b></div></div></div>
+          <div class="span-3"><div class="kpi k-warn"><div class="label">待人工复核 <svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg></div><div class="value num" id="kpi-review">0</div><div class="foot">需人工介入后放行</div></div></div>
+          <div class="span-3"><div class="kpi k-risk"><div class="label">规则拦截 <svg class="ico" aria-hidden="true"><use href="#i-alert"/></svg></div><div class="value num" id="kpi-reject">0</div><div class="foot">查重 / 额度 / 时效等命中</div></div></div>
         </div>
         <div class="dash-cols">
           <div>
             <div class="dash-pair">
-              <div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-grid"/></svg>审核结论分布</h2><span class="sub">按台账状态</span></div><div class="card-body"><div class="donut-wrap"><div class="donut" id="donut"><div class="hole"><b class="num" id="donut-total">0</b><small>单据总数</small></div></div><div class="legend" id="donut-legend"></div></div></div></div>
-              <div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-alert"/></svg>高频命中规则</h2><span class="sub">Top 5</span></div><div class="card-body" id="bar-chart"></div></div>
+              <div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg>审核结论分布</h2><span class="sub">按台账状态</span></div><div class="card-body"><div class="donut-wrap"><div class="donut" id="donut"><div class="hole"><b class="num" id="donut-total">0</b><small>单据总数</small></div></div><div class="legend" id="donut-legend"></div></div></div></div>
+              <div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-alert"/></svg>高频命中规则</h2><span class="sub">Top 5</span></div><div class="card-body" id="bar-chart"></div></div>
             </div>
-            <div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-file"/></svg>最近审核记录</h2><button class="link-btn" data-go="bills">查看全部 →</button></div><div class="card-body tight"><div class="table-wrap"><table class="tbl"><thead><tr><th>单据编号</th><th>费用类别</th><th class="right">报销金额</th><th>经办人</th><th>审核结论</th><th>抽取方式</th><th>数据来源</th></tr></thead><tbody id="recent-rows"></tbody></table></div></div></div>
+            <div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg>最近审核记录</h2><button class="link-btn" data-go="bills">查看全部 →</button></div><div class="card-body tight"><div class="table-wrap"><table class="tbl"><thead><tr><th>单据编号</th><th>费用类别</th><th class="right">报销金额</th><th>经办人</th><th>审核结论</th><th>抽取方式</th><th>数据来源</th></tr></thead><tbody id="recent-rows"></tbody></table></div></div></div>
           </div>
           <div>
-            <div class="card" style="margin-bottom:14px"><div class="card-head"><h2><svg class="ico"><use href="#i-cpu"/></svg>系统运行态</h2><span class="sub">实时</span></div><div class="card-body" style="padding:8px 14px" id="sys-state"></div></div>
-            <div class="card" style="margin-bottom:14px"><div class="card-head"><h2><svg class="ico"><use href="#i-task"/></svg>快捷操作</h2></div><div class="card-body"><div class="quick-grid">
-              <button class="quick" data-go="bills"><svg class="ico"><use href="#i-file"/></svg>单据台账</button>
-              <button class="quick" data-go="review"><svg class="ico"><use href="#i-task"/></svg>处理待办</button>
-              <button class="quick" data-go="ai"><svg class="ico"><use href="#i-cpu"/></svg>AI 能力</button>
-              <button class="quick" data-go="settings"><svg class="ico"><use href="#i-plug"/></svg>接口配置</button>
+            <div class="card" style="margin-bottom:14px"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-cpu"/></svg>系统运行态</h2><span class="sub">实时</span></div><div class="card-body" style="padding:8px 14px" id="sys-state"></div></div>
+            <div class="card" style="margin-bottom:14px"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-task"/></svg>快捷操作</h2></div><div class="card-body"><div class="quick-grid">
+              <button class="quick" data-go="bills"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg>单据台账</button>
+              <button class="quick" data-go="review"><svg class="ico" aria-hidden="true"><use href="#i-task"/></svg>处理待办</button>
+              <button class="quick" data-go="ai"><svg class="ico" aria-hidden="true"><use href="#i-cpu"/></svg>AI 能力</button>
+              <button class="quick" data-go="settings"><svg class="ico" aria-hidden="true"><use href="#i-plug"/></svg>接口配置</button>
             </div></div></div>
-            <div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-bell"/></svg>待办提醒</h2><span class="sub" id="todo-summary">0 项</span></div><div class="card-body" id="dash-todo"></div></div>
+            <div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg>待办提醒</h2><span class="sub" id="todo-summary">0 项</span></div><div class="card-body" id="dash-todo"></div></div>
           </div>
         </div>
       </section>
@@ -631,9 +647,9 @@ body.auth-locked .login-shell{display:flex}
         <div class="page-head">
           <div><h1>费用单据审核</h1><p>单据台账 · 点击任意行查看审核详情、规则明细与制度依据</p></div>
           <div class="head-actions">
-            <button class="btn" id="btn-pull" hidden><svg class="ico"><use href="#i-db"/></svg>拉取后端待审单据</button>
-            <button class="btn" id="btn-export"><svg class="ico"><use href="#i-download"/></svg>导出台账</button>
-            <button class="btn primary" id="btn-new"><svg class="ico"><use href="#i-plus"/></svg>发起送审</button>
+            <button class="btn" id="btn-pull" hidden><svg class="ico" aria-hidden="true"><use href="#i-db"/></svg>拉取后端待审单据</button>
+            <button class="btn" id="btn-export"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>导出台账</button>
+            <button class="btn primary" id="btn-new"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>发起送审</button>
           </div>
         </div>
         <div class="card">
@@ -660,10 +676,10 @@ body.auth-locked .login-shell{display:flex}
         </div>
         <div class="notice" style="margin-top:14px">判定口径：LLM 仅用于字段抽取与说明生成，金额勾稽、查重、额度、税号、时效等 <b>8 条规则</b>由确定性引擎判定；结论可追溯到命中的制度条款。连接后端后可提交任意票据文本做真实审核。</div>
         <div class="grid g-12" style="margin-top:14px">
-          <div class="span-8"><div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-task"/></svg>规则检查明细 · 当前选中单据</h2><span class="sub" id="inv-detail-title">—</span></div>
+          <div class="span-8"><div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-task"/></svg>规则检查明细 · 当前选中单据</h2><span class="sub" id="inv-detail-title">—</span></div>
             <div class="card-body tight"><div class="table-wrap"><table class="tbl" style="min-width:560px"><thead><tr><th style="width:40px">序号</th><th>检查项</th><th style="width:90px">结果</th><th>判定说明</th></tr></thead><tbody id="inv-detail-checks"></tbody></table></div></div>
           </div></div>
-          <div class="span-4"><div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-log"/></svg>最近操作</h2><button class="link-btn" data-go="logs">全部记录 →</button></div><div class="card-body" id="inv-recent-logs"></div></div></div>
+          <div class="span-4"><div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-log"/></svg>最近操作</h2><button class="link-btn" data-go="logs">全部记录 →</button></div><div class="card-body" id="inv-recent-logs"></div></div></div>
         </div>
       </section>
 
@@ -673,10 +689,10 @@ body.auth-locked .login-shell{display:flex}
           <div><h1 id="bill-page-title">业务单据<span class="bill-badge" id="bill-page-badge">invoice_bill · 真实台账</span></h1>
             <p id="bill-page-sub">结构化单据台账：新增单据、查看单据信息与审核结论</p></div>
           <div class="head-actions">
-            <button class="btn primary" id="bill-new"><svg class="ico"><use href="#i-plus"/></svg>新增单据</button>
-            <button class="btn" id="bill-refresh"><svg class="ico"><use href="#i-refresh"/></svg>刷新</button>
+            <button class="btn primary" id="bill-new"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>新增单据</button>
+            <button class="btn" id="bill-refresh"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>刷新</button>
             <button class="btn" id="bill-form-back" hidden>返回列表</button>
-            <button class="btn" id="bill-reset" hidden><svg class="ico"><use href="#i-refresh"/></svg>清空表单</button>
+            <button class="btn" id="bill-reset" hidden><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>清空表单</button>
           </div>
         </div>
 
@@ -686,19 +702,20 @@ body.auth-locked .login-shell{display:flex}
               <div class="form-section">
                 <div class="form-section-head"><span class="sec-no">1</span>票面信息<span class="sec-hint">发票代码 + 号码构成查重指纹</span></div>
                 <div class="form-grid">
-                  <div class="field"><label for="bill-code">发票代码</label><input class="ctl mono" id="bill-code" placeholder="如 011002100111" spellcheck="false"><span class="field-err" id="err-code"></span></div>
-                  <div class="field"><label for="bill-number">发票号码<span class="req">*</span></label><input class="ctl mono" id="bill-number" placeholder="唯一票号" spellcheck="false"><span class="field-err" id="err-number"></span></div>
-                  <div class="field"><label for="bill-date">开票日期<span class="req">*</span></label><input class="ctl" id="bill-date" type="date"><span class="field-err" id="err-date"></span></div>
+                  <div class="field"><label for="bill-code">发票代码</label><input class="ctl mono" id="bill-code" placeholder="如 011002100111" spellcheck="false"><span class="field-err" id="err-code" role="alert"></span></div>
+                  <div class="field"><label for="bill-number">发票号码<span class="req">*</span></label><input class="ctl mono" id="bill-number" placeholder="唯一票号" spellcheck="false" aria-describedby="err-number"><span class="field-err" id="err-number" role="alert"></span></div>
+                  <div class="field"><label for="bill-date">开票日期<span class="req">*</span></label><input class="ctl" id="bill-date" type="date" aria-describedby="err-date"><span class="field-err" id="err-date" role="alert"></span></div>
+                  <div class="field"><label for="bill-department">申请部门</label><input class="ctl" id="bill-department" list="bill-department-list" placeholder="留空按全部部门路由" spellcheck="false"><datalist id="bill-department-list"></datalist><span class="mini-note">参与审批规则匹配，留空按全部部门路由</span></div>
+                  <div class="field"><label for="bill-extractor">录入方式</label><input class="ctl" id="bill-extractor" value="form" spellcheck="false"><span class="field-err"></span></div>
                   <div class="field"><label for="bill-category">费用类别</label><select class="ctl" id="bill-category"><option value="meal">餐饮招待费 meal</option><option value="lodging">住宿费 lodging</option><option value="travel">差旅交通 travel</option><option value="transport">交通费 transport</option><option value="office">办公用品 office</option></select><span class="field-err"></span></div>
                   <div class="field"><label for="bill-source">票据来源</label><input class="ctl" id="bill-source" value="手工录入" spellcheck="false"><span class="field-err"></span></div>
-                  <div class="field"><label for="bill-extractor">录入方式</label><input class="ctl" id="bill-extractor" value="form" spellcheck="false"><span class="field-err"></span></div>
                 </div>
               </div>
 
               <div class="form-section">
                 <div class="form-section-head"><span class="sec-no">2</span>购销双方<span class="sec-hint">纳税人识别号需与票面一致</span></div>
                 <div class="form-grid">
-                  <div class="field grow-2"><label for="bill-seller">销售方名称<span class="req">*</span></label><input class="ctl" id="bill-seller" placeholder="开票单位全称" spellcheck="false"><span class="field-err" id="err-seller"></span></div>
+                  <div class="field grow-2"><label for="bill-seller">销售方名称<span class="req">*</span></label><input class="ctl" id="bill-seller" placeholder="开票单位全称" spellcheck="false" aria-describedby="err-seller"><span class="field-err" id="err-seller" role="alert"></span></div>
                   <div class="field"><label for="bill-seller-tax">销售方税号</label><input class="ctl mono" id="bill-seller-tax" placeholder="统一社会信用代码" spellcheck="false"><span class="field-err"></span></div>
                   <div class="field grow-2"><label for="bill-buyer">购买方名称</label><input class="ctl" id="bill-buyer" placeholder="报销单位全称" spellcheck="false"><span class="field-err"></span></div>
                   <div class="field"><label for="bill-buyer-tax">购买方税号</label><input class="ctl mono" id="bill-buyer-tax" placeholder="统一社会信用代码" spellcheck="false"><span class="field-err"></span></div>
@@ -708,16 +725,16 @@ body.auth-locked .login-shell{display:flex}
               <div class="form-section">
                 <div class="form-section-head"><span class="sec-no">3</span>金额信息<span class="sec-hint">金额 + 税额应等于价税合计</span></div>
                 <div class="form-grid">
-                  <div class="field"><label for="bill-amount">金额（不含税）<span class="req">*</span></label><input class="ctl num" id="bill-amount" inputmode="decimal" placeholder="0.00" spellcheck="false"><span class="field-err" id="err-amount"></span></div>
+                  <div class="field"><label for="bill-amount">金额（不含税）<span class="req">*</span></label><input class="ctl num" id="bill-amount" inputmode="decimal" placeholder="0.00" spellcheck="false" aria-describedby="err-amount"><span class="field-err" id="err-amount" role="alert"></span></div>
                   <div class="field"><label for="bill-tax">税额</label><input class="ctl num" id="bill-tax" inputmode="decimal" placeholder="0.00" spellcheck="false"><span class="field-err"></span></div>
-                  <div class="field"><label for="bill-total">价税合计<span class="req">*</span></label><input class="ctl num" id="bill-total" inputmode="decimal" placeholder="0.00" spellcheck="false"><span class="field-err" id="err-total"></span></div>
+                  <div class="field"><label for="bill-total">价税合计<span class="req">*</span></label><input class="ctl num" id="bill-total" inputmode="decimal" placeholder="0.00" spellcheck="false" aria-describedby="err-total"><span class="field-err" id="err-total" role="alert"></span></div>
                 </div>
-                <div class="bill-amount-check idle" id="bill-check"><svg class="ico"><use href="#i-check"/></svg><span>填写金额后自动校验勾稽关系</span></div>
+                <div class="bill-amount-check idle" id="bill-check"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>填写金额后自动校验勾稽关系</span></div>
               </div>
 
               <div class="form-foot">
-                <button class="btn primary" id="bill-save" type="button"><svg class="ico"><use href="#i-plus"/></svg><span id="bill-save-label">保存单据</span></button>
-                <button class="btn" id="bill-save-audit" type="button"><svg class="ico"><use href="#i-check"/></svg><span id="bill-save-audit-label">保存并送审</span></button>
+                <button class="btn primary" id="bill-save" type="button"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span id="bill-save-label">保存单据</span></button>
+                <button class="btn" id="bill-save-audit" type="button"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span id="bill-save-audit-label">保存并送审</span></button>
                 <span class="spacer"></span>
                 <span class="bill-required-note"><span style="color:var(--risk)">*</span> 为必填项 · 送审后由 AI 审核并回写结论</span>
               </div>
@@ -727,7 +744,7 @@ body.auth-locked .login-shell{display:flex}
 
           <div class="span-4">
             <div class="card">
-              <div class="card-head"><h2><svg class="ico"><use href="#i-shield"/></svg>录入说明</h2></div>
+              <div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>录入说明</h2></div>
               <div class="card-body">
                 <p class="mini-note" style="margin:0 0 10px">这是连接真实 MySQL 的结构化录入入口。单据保存到 <b>invoice_bill</b> 表，状态初始为「未审核」。</p>
                 <div class="notice" style="margin-bottom:10px"><b>保存</b>仅落库，可在单据台账中查看；<b>保存并送审</b>会落库后启动 Activiti 审批流，AI 审核完成后把结论回写到同一条单据。</div>
@@ -736,7 +753,7 @@ body.auth-locked .login-shell{display:flex}
               </div>
             </div>
             <div class="card" style="margin-top:14px">
-              <div class="card-head"><h2><svg class="ico"><use href="#i-clock"/></svg>最近保存</h2></div>
+              <div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg>最近保存</h2></div>
               <div class="card-body" id="bill-recent"><p class="mini-note" style="margin:0">暂无保存记录。填写左侧表单后点击「保存单据」。</p></div>
             </div>
           </div>
@@ -744,7 +761,7 @@ body.auth-locked .login-shell{display:flex}
 
         <!-- 单据台账（列表主视图） -->
         <div class="card" id="bill-list-card" style="margin-top:14px">
-          <div class="card-head"><h2><svg class="ico"><use href="#i-db"/></svg>业务单据台账</h2><span class="sub" id="bill-list-sub">invoice_bill · 真实数据 · 只读</span></div>
+          <div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-db"/></svg>业务单据台账</h2><span class="sub" id="bill-list-sub">invoice_bill · 真实数据 · 只读</span></div>
           <div class="toolbar">
             <div class="field"><label for="bill-filter-keyword">关键词</label><input class="ctl mono" id="bill-filter-keyword" placeholder="票号 / 销售方 / bill_id" style="width:210px" spellcheck="false"></div>
             <div class="field"><label for="bill-filter-category">费用类别</label><select class="ctl" id="bill-filter-category" style="width:140px"><option value="">全部</option><option value="meal">餐饮 meal</option><option value="lodging">住宿 lodging</option><option value="travel">差旅 travel</option><option value="transport">交通 transport</option><option value="office">办公 office</option></select></div>
@@ -769,7 +786,7 @@ body.auth-locked .login-shell{display:flex}
                 <th scope="col" class="right" style="width:110px">价税合计</th>
                 <th scope="col" style="width:100px">审核状态</th>
                 <th scope="col" style="width:140px">录入时间</th>
-                <th scope="col" style="width:64px">操作</th>
+                <th scope="col" style="width:140px">操作</th>
               </tr></thead>
               <tbody id="bill-list-rows"></tbody>
             </table>
@@ -786,11 +803,11 @@ body.auth-locked .login-shell{display:flex}
 
         <!-- 单据详情（点列表“详情”打开）：单据信息 + 审核信息 -->
         <div class="card" id="bill-detail-card" hidden style="margin-top:14px">
-          <div class="card-head"><h2><svg class="ico"><use href="#i-db"/></svg>单据信息</h2><span class="sub" id="bill-detail-id"></span></div>
+          <div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-db"/></svg>单据信息</h2><span class="sub" id="bill-detail-id"></span></div>
           <div class="card-body"><div class="bill-detail-grid" id="bill-detail-info"></div></div>
         </div>
         <div class="card" id="bill-detail-audit-card" hidden style="margin-top:14px">
-          <div class="card-head"><h2><svg class="ico"><use href="#i-shield"/></svg>审核信息</h2>
+          <div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>审核信息</h2>
             <div class="bill-audit-head-actions"><span class="sub" id="bill-detail-verdict"></span>
               <button type="button" class="link-btn" id="bill-detail-back">返回列表</button></div></div>
           <div class="card-body" id="bill-detail-audit" aria-live="polite" aria-atomic="true"></div>
@@ -800,38 +817,44 @@ body.auth-locked .login-shell{display:flex}
       <!-- ---------- 视图：我的待办 ---------- -->
       <section class="view" id="view-todo">
         <div class="page-head"><div><h1>我的待办</h1><p>转人工复核与规则拦截单据集中处理 · 终审请前往「人工审核工作台」完成审批与回写</p></div>
-          <div class="head-actions"><button class="btn" data-go="review"><svg class="ico"><use href="#i-task"/></svg>前往人工审核工作台</button></div></div>
+          <div class="head-actions"><button class="btn" data-go="review"><svg class="ico" aria-hidden="true"><use href="#i-task"/></svg>前往人工审核工作台</button></div></div>
         <div class="grid g-12">
-          <div class="span-8"><div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-task"/></svg>待处理单据</h2><span class="sub" id="todo-count">0 项</span></div><div class="card-body tight"><div class="table-wrap"><table class="tbl"><thead><tr><th>单据编号</th><th>费用类别</th><th class="right">金额</th><th>触发原因</th><th>状态</th><th style="width:90px">操作</th></tr></thead><tbody id="todo-rows"></tbody></table></div></div></div></div>
-          <div class="span-4"><div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-shield"/></svg>处理说明</h2></div><div class="card-body"><p class="mini-note" style="margin:0 0 10px">待办由审核结论自动生成：<b>REVIEW</b> 需人工确认，<b>REJECT</b> 需复核拦截依据。点击「处理」打开单据详情核对，再前往「人工审核工作台」完成人工终审；通过或驳回都会回写单据并写入审核历史。</p><div class="notice warn">人工终审统一在「人工审核工作台」提交，意见与操作人、时间一并留痕，保证判定可追溯。</div></div></div></div>
+          <div class="span-8"><div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-task"/></svg>待处理单据</h2><span class="sub" id="todo-count">0 项</span></div><div class="card-body tight"><div class="table-wrap"><table class="tbl"><thead><tr><th>单据编号</th><th>费用类别</th><th class="right">金额</th><th>触发原因</th><th>状态</th><th style="width:90px">操作</th></tr></thead><tbody id="todo-rows"></tbody></table></div></div></div></div>
+          <div class="span-4"><div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>处理说明</h2></div><div class="card-body"><p class="mini-note" style="margin:0 0 10px">待办由审核结论自动生成：<b>REVIEW</b> 需人工确认，<b>REJECT</b> 需复核拦截依据。点击「处理」打开单据详情核对，再前往「人工审核工作台」完成人工终审；通过或驳回都会回写单据并写入审核历史。</p><div class="notice warn">人工终审统一在「人工审核工作台」提交，意见与操作人、时间一并留痕，保证判定可追溯。</div></div></div></div>
         </div>
       </section>
 
       <!-- ---------- 视图：人工审核工作台 ---------- -->
       <section class="view" id="view-review">
         <div class="page-head">
-          <div><h1>人工审核工作台</h1><p>AI 初审 → 人工终审 → 结果回写</p></div>
-          <div class="head-actions"><button class="btn" id="btn-review-refresh"><svg class="ico"><use href="#i-refresh"/></svg>刷新</button></div>
+          <div><h1>人工审核工作台</h1><p>AI 初审 → 部门经理 → 财务 → 出纳 → 结果回写</p></div>
+          <div class="head-actions"><button class="btn" id="btn-review-refresh"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>刷新</button></div>
         </div>
         <div class="card" style="margin-bottom:16px">
-          <div class="card-head"><h2><svg class="ico"><use href="#i-flow"/></svg>终审流程</h2><span class="sub">全部单据 AI 初审后进入人工终审</span></div>
+          <div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg>终审流程</h2><span class="sub">AI 初审不决定流程走向，三级人工审批逐级串行</span></div>
           <div class="card-body" style="padding:8px 14px">
-            <div class="flow-chain" aria-label="审核阶段">
-              <span class="flow-node ai"><b>① AI 初审</b><small>自动 · 仅供参考</small></span>
+            <div class="flow-chain" id="review-flow-chain" aria-label="AI 初审与三级人工审批阶段">
+              <span class="flow-node ai" data-flow-role="ai"><b>① AI 初审</b><small>自动 · 仅给建议</small></span>
               <span class="flow-arrow" aria-hidden="true">→</span>
-              <span class="flow-node human"><b>② 人工终审</b><small>终态 · 结果回写</small></span>
+              <span class="flow-node human" data-flow-role="manager"><b>② 部门经理</b><small>第 1/3 级 · managerReview</small></span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node human" data-flow-role="finance"><b>③ 财务</b><small>第 2/3 级 · financeReview</small></span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node human" data-flow-role="cashier"><b>④ 出纳</b><small>第 3/3 级 · cashierReview</small></span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-node" data-flow-role="result"><b>结果回写</b><small>通过 / 驳回</small></span>
             </div>
           </div>
         </div>
         <div class="review-layout">
           <div class="card" id="review-list-card">
-            <div class="card-head"><h2><svg class="ico"><use href="#i-task"/></svg>待终审单据</h2><span class="sub" id="review-count">0 项</span></div>
+            <div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-task"/></svg>待终审单据</h2><span class="sub" id="review-count">0 项</span></div>
             <div class="toolbar">
               <div class="field"><label for="review-keyword">关键词</label><input class="ctl" id="review-keyword" placeholder="业务编号 / 销售方" style="width:150px" spellcheck="false"></div>
               <div class="field"><label for="review-verdict">AI 结论</label><select class="ctl" id="review-verdict" style="width:106px"><option value="all">全部</option><option value="pass">通过</option><option value="review">待复核</option><option value="reject">驳回</option></select></div>
               <button class="btn sm" id="review-query">查询</button>
               <button class="btn sm" id="review-clear">清除筛选</button>
-              <button class="btn sm" id="review-refresh" title="刷新列表"><svg class="ico"><use href="#i-refresh"/></svg>刷新</button>
+              <button class="btn sm" id="review-refresh" title="刷新列表"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>刷新</button>
             </div>
             <div class="review-list" id="review-list" aria-busy="false"></div>
             <div class="pager"><span id="review-count-text">共 0 条待终审任务</span><div class="pages"><button class="btn sm" id="review-page-prev">上一页</button><span id="review-page-info">1 / 1</span><button class="btn sm" id="review-page-next">下一页</button></div></div>
@@ -845,21 +868,21 @@ body.auth-locked .login-shell{display:flex}
       <section class="view" id="view-ai">
         <div class="page-head"><div><h1>AI 能力中心</h1><p>字段抽取模式切换 · 制度 RAG 问答 · 可执行工作流，全部由后端 REST 服务驱动</p></div>
           <div class="head-actions"><span class="tag info" id="ai-chip">规则抽取模式</span></div></div>
-        <div class="card" style="margin-bottom:14px"><div class="card-head"><h2><svg class="ico"><use href="#i-cpu"/></svg>推理模式</h2><span class="sub">POST /api/mode</span></div>
+        <div class="card" style="margin-bottom:14px"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-cpu"/></svg>推理模式</h2><span class="sub">POST /api/mode</span></div>
           <div class="card-body" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
-            <div class="mode-switch"><span class="switch" id="ai-switch"></span><b id="ai-switch-text" style="font-size:12px">规则抽取</b></div>
+            <div class="mode-switch"><button type="button" class="switch" id="ai-switch" role="switch" aria-checked="false" aria-label="AI 抽取模式" title="切换 AI 抽取模式"></button><b id="ai-switch-text" style="font-size:12px">规则抽取</b></div>
             <div style="flex:1;min-width:240px"><p class="mini-note" style="margin:0" id="ai-meta">连接后端后可切换。AI 模式使用大模型抽取字段与生成说明；模型不可用时自动降级为正则，并在报告中留痕。</p></div>
             <button class="btn" id="btn-toggle-ai" hidden>切换模式</button>
           </div>
         </div>
         <div class="grid g-12">
-          <div class="span-6"><div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-book"/></svg>制度 RAG 问答</h2><span class="sub">检索 → 引用原文</span></div><div class="card-body">
+          <div class="span-6"><div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg>制度 RAG 问答</h2><span class="sub">检索 → 引用原文</span></div><div class="card-body">
             <div style="display:flex;gap:8px"><input class="ctl" id="ai-question" style="flex:1" placeholder="例如：餐饮费超额怎么办？" spellcheck="false"><button class="btn primary" id="btn-ask">提问</button></div>
             <div class="chip-row"><span class="chip" data-q="餐饮费超过 300 元怎么办？">餐饮超额</span><span class="chip" data-q="住宿费报销标准是多少？">住宿标准</span><span class="chip" data-q="发票超过 90 天还能报销吗？">报销时效</span><span class="chip" data-q="定额交通票据缺少日期如何处理？">交通票据</span></div>
             <div class="answer" data-rag-answer>连接后端后，可检索制度、合同与档案文档；答案会附上原文片段与出处。</div>
             <div data-rag-sources></div>
           </div></div></div>
-          <div class="span-6"><div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-flow"/></svg>工作流执行</h2><span class="sub">可配置 · 可暂停 · 可回写</span></div><div class="card-body">
+          <div class="span-6"><div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg>工作流执行</h2><span class="sub">可配置 · 可暂停 · 可回写</span></div><div class="card-body">
             <div style="display:flex;gap:8px"><select class="ctl" data-flow-select style="flex:1"><option value="">连接后端后加载流程</option></select><button class="btn primary" id="btn-run-flow">运行流程</button></div>
             <div class="section-title" style="margin-top:14px">结论路由规则</div>
             <div class="route-row"><span class="tag pass">PASS</span><span>规则全部通过</span><b>直接回写业务系统</b></div>
@@ -867,10 +890,10 @@ body.auth-locked .login-shell{display:flex}
             <div class="route-row"><span class="tag reject">REJECT</span><span>命中拦截规则</span><b>回写驳回结论</b></div>
             <p class="mini-note" style="margin:10px 0 6px" data-flow-status>选择流程后点击运行，会使用「发起送审」抽屉中的票据文本或当前选中单据。</p>
             <div data-trace><div class="tbl-empty">暂无流程实例轨迹 · 选择流程并点击运行</div></div>
-            <div class="human-bar" data-human hidden><svg class="ico"><use href="#i-alert"/></svg><span>流程已暂停，人工终审请前往「人工审核工作台」统一处理：</span><button class="btn sm" data-resume="review"><svg class="ico"><use href="#i-task"/></svg>前往人工审核工作台</button></div>
+            <div class="human-bar" data-human hidden><svg class="ico" aria-hidden="true"><use href="#i-alert"/></svg><span>流程已暂停，人工终审请前往「人工审核工作台」统一处理：</span><button class="btn sm" data-resume="review"><svg class="ico" aria-hidden="true"><use href="#i-task"/></svg>前往人工审核工作台</button></div>
           </div></div></div>
         </div>
-        <div class="card" style="margin-top:14px"><div class="card-head"><h2><svg class="ico"><use href="#i-flow"/></svg>审核服务调用链路</h2><span class="sub">判定权不交给模型 · 每一步留痕</span></div>
+        <div class="card" style="margin-top:14px"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg>审核服务调用链路</h2><span class="sub">判定权不交给模型 · 每一步留痕</span></div>
           <div class="card-body"><div class="pipe-row">
             <div class="pipe-step"><i>01 / EXTRACT</i><b>字段抽取</b><p>正则或 LLM 结构化票据字段；模型不可用时降级为 regex-fallback。</p><code>POST /api/audit</code></div>
             <div class="pipe-step"><i>02 / VERIFY</i><b>规则与制度校验</b><p>8 条确定性规则叠加制度条款检索，输出每项通过与拦截说明。</p><code>rules.py + policy.py</code></div>
@@ -883,18 +906,18 @@ body.auth-locked .login-shell{display:flex}
       <!-- ---------- 视图：制度知识库 ---------- -->
       <section class="view" id="view-knowledge">
         <div class="page-head"><div><h1>制度知识库</h1><p>报销制度、合同要点、差旅标准与档案规范统一进入同一向量索引，改动保存后立即热更新</p></div>
-          <div class="head-actions"><button class="btn" id="btn-kb-new"><svg class="ico"><use href="#i-plus"/></svg>新建制度</button><button class="btn" id="btn-kb-rebuild"><svg class="ico"><use href="#i-refresh"/></svg>重建索引</button><button class="btn" data-go="ai"><svg class="ico"><use href="#i-external"/></svg>前往 RAG 问答</button></div></div>
+          <div class="head-actions"><button class="btn" id="btn-kb-new"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>新建制度</button><button class="btn" id="btn-kb-rebuild"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>重建索引</button><button class="btn" data-go="ai"><svg class="ico" aria-hidden="true"><use href="#i-external"/></svg>前往 RAG 问答</button></div></div>
         <div class="grid g-12">
-          <div class="span-7"><div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-db"/></svg>语料清单</h2><span class="sub">data/docs/ · 保存即热更新索引</span></div><div class="card-body tight"><div class="table-wrap"><table class="tbl" style="min-width:560px"><thead><tr><th>文档编号</th><th>文档名称</th><th>大小 / 类型</th><th>更新时间</th><th>状态</th><th class="right">操作</th></tr></thead><tbody id="kb-docs"></tbody></table></div></div>
+          <div class="span-7"><div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-db"/></svg>语料清单</h2><span class="sub">data/docs/ · 保存即热更新索引</span></div><div class="card-body tight"><div class="table-wrap"><table class="tbl" style="min-width:560px"><thead><tr><th>文档编号</th><th>文档名称</th><th>大小 / 类型</th><th>更新时间</th><th>状态</th><th class="right">操作</th></tr></thead><tbody id="kb-docs"></tbody></table></div></div>
             <div class="card-body" style="border-top:1px solid var(--line-2)"><div class="section-title">索引与健康状态</div><div id="kb-state" class="kv"></div></div>
           </div></div>
-          <div class="span-5"><div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-book"/></svg>已命中制度条款</h2><span class="sub">来自审核报告</span></div><div class="card-body" id="kb-clauses" style="max-height:520px;overflow-y:auto"></div></div></div>
-          <div class="span-12"><div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-search"/></svg>知识库检索</h2><span class="sub">POST /api/rag/ask</span></div><div class="card-body">
+          <div class="span-5"><div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg>已命中制度条款</h2><span class="sub">来自审核报告</span></div><div class="card-body" id="kb-clauses" style="max-height:520px;overflow-y:auto"></div></div></div>
+          <div class="span-12"><div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>知识库检索</h2><span class="sub">POST /api/rag/ask</span></div><div class="card-body">
             <div style="display:flex;gap:8px"><input class="ctl" id="kb-question" style="flex:1" placeholder="输入问题，检索制度原文并生成答案" spellcheck="false"><button class="btn primary" id="btn-kb-ask">检索问答</button></div>
             <div class="answer" data-rag-answer style="margin-top:12px">连接后端后可检索制度原文；答案附带片段编号、章节与相关度。</div>
             <div data-rag-sources></div>
           </div></div></div>
-          <div class="span-12"><div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-file"/></svg>制度文档编辑</h2><span class="sub" id="kb-edit-status">连接后端后可新建或编辑制度文档</span></div><div class="card-body">
+          <div class="span-12"><div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg>制度文档编辑</h2><span class="sub" id="kb-edit-status">连接后端后可新建或编辑制度文档</span></div><div class="card-body">
             <div style="display:flex;gap:8px;align-items:center"><input class="ctl mono" id="kb-edit-name" style="flex:1" placeholder="文档名，如 overtime_rule（自动补 .md）" spellcheck="false"><span class="tag pending mono">.md</span></div>
             <textarea class="ctl mono" id="kb-edit-content" style="width:100%;min-height:300px;margin-top:10px;resize:vertical;line-height:1.7;white-space:pre-wrap" placeholder="# 制度标题&#10;&#10;正文写入具体条款，保存后立即按 ~260 字切片入库，AI 审核与制度问答即刻生效…" spellcheck="false"></textarea>
             <div style="display:flex;gap:8px;margin-top:10px;align-items:center">
@@ -910,44 +933,106 @@ body.auth-locked .login-shell{display:flex}
       <!-- ---------- 视图：流程中心 ---------- -->
       <section class="view" id="view-flow">
         <div class="page-head"><div><h1>流程中心</h1><p>统一查看两类审核流程：Python JSON 工作流用于 AI 审核链路，Activiti BPMN 审批流用于企业审批、人工待办和版本发布</p></div>
-          <div class="head-actions"><button class="btn" id="btn-flow-refresh"><svg class="ico"><use href="#i-refresh"/></svg>刷新定义</button><button class="btn primary" id="btn-run-flow-2">运行选中流程</button></div></div>
-        <div class="card" style="margin-bottom:14px"><div class="card-head"><h2><svg class="ico"><use href="#i-flow"/></svg>Activiti 审批流</h2><span class="sub">已发布流程会显示在这里</span></div>
+          <div class="head-actions"><button class="btn" id="btn-flow-refresh"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>刷新定义</button><button class="btn primary" id="btn-run-flow-2">运行选中流程</button></div></div>
+        <div class="card" style="margin-bottom:14px"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg>Activiti 审批流</h2><span class="sub">已发布流程会显示在这里</span></div>
           <div class="card-body tight">
             <div class="table-wrap"><table class="tbl" style="min-width:560px"><thead><tr><th>流程编号</th><th>名称</th><th>版本</th><th>状态</th><th class="right">操作</th></tr></thead><tbody id="flow-activiti-defs"></tbody></table></div>
             <div style="padding:10px 12px"><button class="btn sm primary" data-go="activiti">打开流程设计器 / 启动审批</button></div>
           </div>
         </div>
         <div class="grid g-12">
-          <div class="span-5"><div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-flow"/></svg>流程定义</h2><span class="sub">data/workflows/</span></div><div class="card-body tight"><div class="table-wrap"><table class="tbl" style="min-width:420px"><thead><tr><th>流程编号</th><th>名称</th><th>版本</th><th class="right">节点数</th></tr></thead><tbody id="flow-defs"></tbody></table></div></div>
+          <div class="span-5"><div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg>流程定义</h2><span class="sub">data/workflows/</span></div><div class="card-body tight"><div class="table-wrap"><table class="tbl" style="min-width:420px"><thead><tr><th>流程编号</th><th>名称</th><th>版本</th><th class="right">节点数</th></tr></thead><tbody id="flow-defs"></tbody></table></div></div>
             <div class="card-body" style="border-top:1px solid var(--line-2)"><div class="section-title">节点链路</div><div class="flow-chain" id="flow-chain"></div><p class="mini-note" style="margin-top:8px">分支节点按审核结论路由：PASS / REJECT 直接回写业务系统，REVIEW 进入人工复核并暂停实例。</p></div>
           </div></div>
-          <div class="span-7"><div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-clock"/></svg>实例执行轨迹</h2><span class="sub">实时 trace</span></div><div class="card-body">
+          <div class="span-7"><div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg>实例执行轨迹</h2><span class="sub">实时 trace</span></div><div class="card-body">
             <div style="display:flex;gap:8px;margin-bottom:10px"><select class="ctl" data-flow-select style="flex:1"><option value="">连接后端后加载流程</option></select><span class="tag pending" id="flow-run-tag">暂无实例</span></div>
             <p class="mini-note" style="margin:0 0 8px" data-flow-status>选择流程后点击运行，会使用当前选中单据的文本。</p>
             <div data-trace><div class="tbl-empty">暂无流程实例轨迹 · 选择流程并点击运行</div></div>
-            <div class="human-bar" data-human hidden><svg class="ico"><use href="#i-alert"/></svg><span>流程已暂停，人工终审请前往「人工审核工作台」统一处理：</span><button class="btn sm" data-resume="review"><svg class="ico"><use href="#i-task"/></svg>前往人工审核工作台</button></div>
+            <div class="human-bar" data-human hidden><svg class="ico" aria-hidden="true"><use href="#i-alert"/></svg><span>流程已暂停，人工终审请前往「人工审核工作台」统一处理：</span><button class="btn sm" data-resume="review"><svg class="ico" aria-hidden="true"><use href="#i-task"/></svg>前往人工审核工作台</button></div>
           </div></div></div>
         </div>
+      </section>
+
+      <!-- ---------- 视图：审批规则（approval_rule · 真实数据） ---------- -->
+      <section class="view" id="view-rules">
+        <div class="page-head">
+          <div><h1>审批规则<span class="bill-badge">approval_rule · 真实数据</span></h1>
+            <p>按 priority 从大到小首条命中，决定新增送审单的三级审批人指派；金额区间含边界，空类别/空部门为通配</p></div>
+          <div class="head-actions">
+            <button type="button" class="btn" id="rules-refresh"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>刷新</button>
+            <button type="button" class="btn primary" id="rules-new"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>新增规则</button>
+          </div>
+        </div>
+        <div class="stat-line hist-stats" id="rules-stats">
+          <span>规则总数 <b class="num" id="rules-stat-total">0</b></span>
+          <span>启用 <b class="num" id="rules-stat-enabled">0</b></span>
+          <span>停用 <b class="num" id="rules-stat-disabled">0</b></span>
+          <span>兜底规则 <b class="num" id="rules-stat-fallback">0</b></span>
+          <span class="mini-note">按 priority DESC 首条命中 · 三个 assignee 均为角色名（manager / finance / cashier / admin）· 仅对新增送审生效</span>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <div class="toolbar">
+            <span class="section-title" style="margin:0">规则清单</span>
+            <span class="spacer"></span>
+            <span class="mini-note" id="rules-overlap-hint">区间重叠时按优先级排序，首条命中生效</span>
+          </div>
+          <div id="rules-degraded"></div>
+          <div class="table-wrap" id="rules-wrap" tabindex="0" role="region" aria-label="审批规则表格，可横向滚动" aria-busy="false">
+            <table class="tbl" style="min-width:1120px">
+              <caption class="sr-only">审批规则列表，包含优先级、规则名称、匹配条件、三级审批人、状态与操作</caption>
+              <thead><tr>
+                <th scope="col" class="right" style="width:88px">优先级</th>
+                <th scope="col" style="width:180px">规则名称</th>
+                <th scope="col" style="width:250px">匹配条件</th>
+                <th scope="col" style="width:250px">① 部门经理｜② 财务｜③ 出纳</th>
+                <th scope="col" style="width:80px">状态</th>
+                <th scope="col" style="width:190px">操作</th>
+              </tr></thead>
+              <tbody id="rules-rows"></tbody>
+            </table>
+          </div>
+          <div class="pager" id="rules-pager">
+            <span id="rules-count">共 0 条规则</span>
+            <div class="pages">
+              <button type="button" class="btn sm" id="rules-page-prev" aria-label="上一页">上一页</button>
+              <span id="rules-page-info">1 / 1</span>
+              <button type="button" class="btn sm" id="rules-page-next" aria-label="下一页">下一页</button>
+            </div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>命中模拟</h2><span class="sub">纯前端 · 与 assignApprovers 同口径</span></div>
+          <div class="card-body">
+            <div class="toolbar" style="border:1px solid var(--line);border-radius:4px">
+              <div class="field"><label for="sim-category">费用类别</label><select class="ctl" id="sim-category" style="width:140px"><option value="">全部 / 留空</option><option value="meal">餐饮 meal</option><option value="lodging">住宿 lodging</option><option value="travel">差旅 travel</option><option value="transport">交通 transport</option><option value="office">办公 office</option></select></div>
+              <div class="field"><label for="sim-department">申请部门</label><input class="ctl" id="sim-department" list="bill-department-list" placeholder="留空 = 全部部门" style="width:160px" spellcheck="false"></div>
+              <div class="field"><label for="sim-amount">价税合计</label><input class="ctl num" id="sim-amount" inputmode="decimal" placeholder="0.00" style="width:130px" spellcheck="false"></div>
+              <button type="button" class="btn sm primary" id="sim-run">模拟命中</button>
+            </div>
+            <div class="notice" id="sim-result" style="margin-top:10px">输入条件后点击「模拟命中」，按 priority DESC 展示首条命中的规则与三级指派链路。</div>
+          </div>
+        </div>
+        <span class="sr-only" id="rules-live" aria-live="polite" aria-atomic="true"></span>
       </section>
 
       <!-- ---------- 视图：Activiti 审批流 ---------- -->
       <section class="view" id="view-activiti">
         <div class="page-head"><div><h1>Activiti 审批流</h1><p>流程设计负责定义和发布；运行审批负责启动流程、处理待办和查看实例</p></div></div>
-        <div class="act-tabs">
-          <button class="act-tab active" data-activiti-tab="design"><svg class="ico"><use href="#i-flow"/></svg>流程设计</button>
-          <button class="act-tab" data-activiti-tab="runtime"><svg class="ico"><use href="#i-play"/></svg>运行审批</button>
+        <div class="act-tabs" role="tablist" aria-label="Activiti 审批流视图">
+          <button type="button" role="tab" class="act-tab active" data-activiti-tab="design" aria-selected="true" tabindex="0"><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg>流程设计</button>
+          <button type="button" role="tab" class="act-tab" data-activiti-tab="runtime" aria-selected="false" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg>运行审批</button>
         </div>
-        <div id="activiti-tab-design">
+        <div id="activiti-tab-design" role="tabpanel" aria-label="流程设计">
         <div class="grid g-12" style="margin-bottom:14px">
-          <div class="span-3"><div class="card" style="height:100%"><div class="card-head"><h2><svg class="ico"><use href="#i-plus"/></svg>节点库</h2><span class="sub">点击添加</span></div><div class="card-body" id="designer-palette">
-              <button class="pal-item nc-start" data-node="start"><svg class="ico"><use href="#i-flow"/></svg><b>开始</b><small>START</small></button>
-              <button class="pal-item nc-ai" data-node="aiReview"><svg class="ico"><use href="#i-cpu"/></svg><b>AI 审核</b><small>SERVICE TASK</small></button>
-              <button class="pal-item nc-condition" data-node="condition"><svg class="ico"><use href="#i-branch"/></svg><b>条件分支</b><small>GATEWAY</small></button>
-              <button class="pal-item nc-human" data-node="humanReview"><svg class="ico"><use href="#i-task"/></svg><b>人工审批</b><small>USER TASK</small></button>
-              <button class="pal-item nc-record" data-node="record"><svg class="ico"><use href="#i-db"/></svg><b>记录结果</b><small>SERVICE TASK</small></button>
-              <button class="pal-item nc-end" data-node="end"><svg class="ico"><use href="#i-flag"/></svg><b>结束</b><small>END</small></button>
+          <div class="span-3"><div class="card" style="height:100%"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>节点库</h2><span class="sub">点击添加</span></div><div class="card-body" id="designer-palette">
+              <button class="pal-item nc-start" data-node="start"><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg><b>开始</b><small>START</small></button>
+              <button class="pal-item nc-ai" data-node="aiReview"><svg class="ico" aria-hidden="true"><use href="#i-cpu"/></svg><b>AI 审核</b><small>SERVICE TASK</small></button>
+              <button class="pal-item nc-condition" data-node="condition"><svg class="ico" aria-hidden="true"><use href="#i-branch"/></svg><b>条件分支</b><small>GATEWAY</small></button>
+              <button class="pal-item nc-human" data-node="humanReview"><svg class="ico" aria-hidden="true"><use href="#i-task"/></svg><b>人工审批</b><small>USER TASK</small></button>
+              <button class="pal-item nc-record" data-node="record"><svg class="ico" aria-hidden="true"><use href="#i-db"/></svg><b>记录结果</b><small>SERVICE TASK</small></button>
+              <button class="pal-item nc-end" data-node="end"><svg class="ico" aria-hidden="true"><use href="#i-flag"/></svg><b>结束</b><small>END</small></button>
             </div></div></div>
-          <div class="span-6"><div class="card" style="height:100%"><div class="card-head"><h2><svg class="ico"><use href="#i-flow"/></svg>流程画布</h2><span class="sub" id="designer-canvas-sub">BPMN 2.0 · 可拖拽连线</span></div><div class="card-body" style="padding:0">
+          <div class="span-6"><div class="card" style="height:100%"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg>流程画布</h2><span class="sub" id="designer-canvas-sub">BPMN 2.0 · 可拖拽连线</span></div><div class="card-body" style="padding:0">
               <div id="bpmn-canvas" style="width:100%;height:420px;background:#fff"></div>
               <div style="padding:8px 12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line)">
                 <button class="btn sm" id="bpmn-zoom-in" title="放大">＋</button>
@@ -956,49 +1041,58 @@ body.auth-locked .login-shell{display:flex}
                 <span class="mini-note">拖节点排布 · 从节点边缘拖出连线 · 点连线在右侧配条件</span>
               </div>
             </div></div></div>
-          <div class="span-3"><div class="card" style="height:100%"><div class="card-head"><h2><svg class="ico"><use href="#i-file"/></svg>配置 & 发布</h2></div><div class="card-body" style="max-height:520px;overflow:auto">
+          <div class="span-3"><div class="card" style="height:100%"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg>配置 & 发布</h2></div><div class="card-body" style="max-height:520px;overflow:auto">
               <div class="field"><label>流程 ID</label><input class="ctl mono" id="designer-id" value="expenseApproval"></div>
               <div class="field" style="margin-top:8px"><label>流程名称</label><input class="ctl" id="designer-name" value="AI 报销审批流"></div>
               <div id="bpmn-props" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
                 <div class="mini-note">点选画布中的节点或连线，在这里编辑属性。</div>
               </div>
-              <div style="display:flex;gap:8px;margin-top:12px"><button class="btn sm" id="btn-process-draft">保存草稿</button><button class="btn sm primary" id="btn-process-publish"><svg class="ico"><use href="#i-download"/></svg>发布版本</button></div>
-              <button class="btn sm" id="bpmn-reload" style="margin-top:8px;width:100%"><svg class="ico"><use href="#i-refresh"/></svg>重新加载模板</button>
-              <div class="mini-note" style="margin-top:10px;margin-bottom:5px">一键套用模板（点选后画布自动绘制，可继续编辑）</div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap">
-                <button type="button" class="btn sm" data-flow-tpl="full">全量人工</button>
-                <button type="button" class="btn sm" data-flow-tpl="tiered">分级路由</button>
-                <button type="button" class="btn sm" data-flow-tpl="risk">风险分层</button>
+              <div style="display:flex;gap:8px;margin-top:12px"><button class="btn sm" id="btn-process-draft">保存草稿</button><button class="btn sm primary" id="btn-process-publish"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>发布版本</button></div>
+              <button class="btn sm" id="bpmn-reload" style="margin-top:8px;width:100%"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>重新加载模板</button>
+              <div class="mini-note" style="margin-top:10px;margin-bottom:5px">一键套用模板（三级审批为标准流程，点选后需确认覆盖）</div>
+              <div id="tpl-list">
+                <button type="button" class="pal-item nc-human tpl-card" data-flow-tpl="tiered" data-tpl-label="三级标准审批">
+                  <b>三级标准审批<span class="tag info">推荐</span></b><small>AI 初审 → 经理 → 财务 → 出纳</small>
+                  <span class="flow-chain" aria-hidden="true"><span class="flow-node ai">AI</span><span class="flow-arrow">→</span><span class="flow-node human">①经理</span><span class="flow-arrow">→</span><span class="flow-node human">②财务</span><span class="flow-arrow">→</span><span class="flow-node human">③出纳</span></span>
+                </button>
+                <button type="button" class="pal-item nc-condition tpl-card" data-flow-tpl="risk" data-tpl-label="三级风险分层">
+                  <b>三级风险分层</b><small>金额分层标注 · 仍走三级串行审批</small>
+                  <span class="flow-chain" aria-hidden="true"><span class="flow-node ai">AI</span><span class="flow-arrow">→</span><span class="flow-node human">①经理</span><span class="flow-arrow">→</span><span class="flow-node human">②财务</span><span class="flow-arrow">→</span><span class="flow-node human">③出纳</span></span>
+                </button>
+                <button type="button" class="pal-item nc-ai tpl-card" data-flow-tpl="full" data-tpl-label="服务端标准模板">
+                  <b>服务端标准模板</b><small>同步 /api/process/definitions/template-xml</small>
+                  <span class="flow-chain" aria-hidden="true"><span class="flow-node ai">AI</span><span class="flow-arrow">→</span><span class="flow-node human">①经理</span><span class="flow-arrow">→</span><span class="flow-node human">②财务</span><span class="flow-arrow">→</span><span class="flow-node human">③出纳</span></span>
+                </button>
               </div>
               <div class="notice" id="designer-status" style="margin-top:12px">从模板加载 · 编辑连线条件后发布即生效</div>
             </div></div></div>
         </div>
         <div class="grid g-12">
           <div class="span-7">
-            <div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-db"/></svg>流程定义</h2><span class="sub">Activiti RepositoryService</span></div>
+            <div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-db"/></svg>流程定义</h2><span class="sub">Activiti RepositoryService</span></div>
               <div class="card-body tight"><div class="table-wrap"><table class="tbl" style="min-width:480px"><thead><tr><th>流程编号</th><th>名称</th><th>版本</th><th class="right">定义 ID</th></tr></thead><tbody id="activiti-defs"></tbody></table></div></div>
             </div>
           </div>
           <div class="span-5">
-            <div class="card" style="height:100%"><div class="card-head"><h2><svg class="ico"><use href="#i-flow"/></svg>流程结构摘要</h2><span class="sub">画布 XML 解析</span></div><div class="card-body" id="bpmn-preview"><div class="mini-note">加载模板后显示节点与分支条件。</div></div></div>
+            <div class="card" style="height:100%"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg>流程结构摘要</h2><span class="sub">画布 XML 解析</span></div><div class="card-body" id="bpmn-preview"><div class="mini-note">加载模板后显示节点与分支条件。</div></div></div>
           </div>
         </div>
         </div>
         <div id="activiti-tab-runtime" hidden>
         <div class="grid g-12">
           <div class="span-5" style="display:flex;flex-direction:column;gap:14px">
-            <div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-play"/></svg>启动审批</h2><span class="sub">RuntimeService</span></div><div class="card-body">
+            <div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg>启动审批</h2><span class="sub">RuntimeService</span></div><div class="card-body">
               <div class="field"><label>业务编号 / 发票 ID</label><input class="ctl mono" id="activiti-bill" placeholder="例如 BIZ-001"></div>
               <div class="field" style="margin-top:10px"><label>票据文本</label><textarea class="ctl" id="activiti-raw" rows="4" placeholder="可粘贴票据文本；留空则使用当前选中单据"></textarea></div>
-              <div style="display:flex;gap:8px;margin-top:12px;align-items:center"><button class="btn primary" id="btn-activiti-start"><svg class="ico"><use href="#i-play"/></svg>启动审批流</button><span class="tag pending" id="activiti-start-tag">未启动</span></div>
+              <div style="display:flex;gap:8px;margin-top:12px;align-items:center"><button class="btn primary" id="btn-activiti-start"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg>启动审批流</button><span class="tag pending" id="activiti-start-tag">未启动</span></div>
             </div></div>
-            <div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-search"/></svg>实例状态</h2></div><div class="card-body">
+            <div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>实例状态</h2></div><div class="card-body">
               <div style="display:flex;gap:8px"><input class="ctl mono" id="activiti-instance" placeholder="instance_id" style="flex:1"><button class="btn" id="btn-activiti-query">查询</button></div>
               <div class="notice" id="activiti-instance-detail" style="margin-top:12px">输入实例 ID 可查询开始时间、结束时间与是否完成。</div>
             </div></div>
           </div>
           <div class="span-7">
-            <div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-task"/></svg>人工审批待办</h2><span class="sub">ACT_RU_TASK</span></div>
+            <div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-task"/></svg>人工审批待办</h2><span class="sub">ACT_RU_TASK</span></div>
               <div class="card-body tight"><div class="table-wrap"><table class="tbl" style="min-width:420px"><thead><tr><th>任务</th><th>实例</th><th>审批人</th><th class="right">操作</th></tr></thead><tbody id="activiti-tasks"></tbody></table></div></div>
             </div>
           </div>
@@ -1069,23 +1163,23 @@ body.auth-locked .login-shell{display:flex}
       <section class="view" id="view-settings">
         <div class="page-head"><div><h1>接口与集成</h1><p>连接任意实现 REST 契约 v1 的后端服务 · 页面与业务系统通过契约解耦</p></div></div>
         <div class="grid g-12">
-          <div class="span-7"><div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-plug"/></svg>后端服务连接</h2><span class="sub" id="set-conn-detail">检测中</span></div><div class="card-body">
+          <div class="span-7"><div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-plug"/></svg>后端服务连接</h2><span class="sub" id="set-conn-detail">检测中</span></div><div class="card-body">
             <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><div class="field" style="flex:1;min-width:260px"><label for="baseurl">Python 后端 Base URL（可填你自己的后端地址）</label><input class="ctl mono" id="baseurl" placeholder="http://127.0.0.1:8000" spellcheck="false"></div><button class="btn primary" id="btn-connect">连接并检测</button></div>
             <div class="field" style="margin-top:12px"><label for="gatewayurl">审核历史网关（真实数据）</label><input class="ctl mono" id="gatewayurl" placeholder="http://127.0.0.1:8081" spellcheck="false"></div>
             <div class="mini-note" style="margin-top:6px">审核历史直连 Java 网关 8081 读取 MySQL 真实归档记录，与上方 Python 后端（8000）相互独立；仅在此页生效。</div>
             <div class="notice" id="set-health" style="margin-top:12px">未连接后端时，页面使用内置离线演示数据；AI 问答与工作流需要连接后端。</div>
             <div class="section-title" style="margin-top:18px">健康检查返回的能力清单</div><div id="set-capabilities" class="chip-row"></div>
           </div></div>
-            <div class="card" style="margin-top:14px"><div class="card-head"><h2><svg class="ico"><use href="#i-db"/></svg>运维操作</h2></div><div class="card-body" style="display:flex;gap:8px;flex-wrap:wrap">
-              <button class="btn" id="btn-set-toggle-ai"><svg class="ico"><use href="#i-cpu"/></svg>切换 AI 抽取模式</button>
-              <button class="btn" id="btn-set-reset"><svg class="ico"><use href="#i-refresh"/></svg>重置查重指纹库</button>
-              <button class="btn" id="btn-set-pull"><svg class="ico"><use href="#i-download"/></svg>拉取后端待审单据</button>
-              <button class="btn" data-go="logs"><svg class="ico"><use href="#i-log"/></svg>查看操作日志</button>
+            <div class="card" style="margin-top:14px"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-db"/></svg>运维操作</h2></div><div class="card-body" style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn" id="btn-set-toggle-ai"><svg class="ico" aria-hidden="true"><use href="#i-cpu"/></svg>切换 AI 抽取模式</button>
+              <button class="btn" id="btn-set-reset"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>重置查重指纹库</button>
+              <button class="btn" id="btn-set-pull"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>拉取后端待审单据</button>
+              <button class="btn" data-go="logs"><svg class="ico" aria-hidden="true"><use href="#i-log"/></svg>查看操作日志</button>
             </div></div>
           </div>
           <div class="span-5">
-            <div class="card" style="margin-bottom:14px"><div class="card-head"><h2><svg class="ico"><use href="#i-file"/></svg>契约端点</h2><span class="sub">REST v1</span></div><div class="card-body" id="set-endpoints"></div></div>
-            <div class="card"><div class="card-head"><h2><svg class="ico"><use href="#i-shield"/></svg>安全与合规</h2></div><div class="card-body"><div class="notice warn" style="margin-bottom:10px">本演示服务默认只绑定回环地址，<b>不提供认证</b>，请勿直接暴露到公网或接入真实业务数据。</div>
+            <div class="card" style="margin-bottom:14px"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg>契约端点</h2><span class="sub">REST v1</span></div><div class="card-body" id="set-endpoints"></div></div>
+            <div class="card"><div class="card-head"><h2><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>安全与合规</h2></div><div class="card-body"><div class="notice warn" style="margin-bottom:10px">本演示服务默认只绑定回环地址，<b>不提供认证</b>，请勿直接暴露到公网或接入真实业务数据。</div>
               <div class="stat-line"><span>数据来源</span><b>全部合成演示文本</b></div>
               <div class="stat-line"><span>密钥管理</span><b>仅本地 .env，不入库</b></div>
               <div class="stat-line"><span>CORS</span><b id="set-cors">—</b></div>
@@ -1099,7 +1193,7 @@ body.auth-locked .login-shell{display:flex}
       <!-- ---------- 视图：操作日志 ---------- -->
       <section class="view" id="view-logs">
         <div class="page-head"><div><h1>操作日志</h1><p>当前会话内页面动作审计 · 仅存于浏览器内存，刷新后清空</p></div>
-          <div class="head-actions"><button class="btn" id="btn-clear-logs">清空日志</button><button class="btn" id="btn-export-logs"><svg class="ico"><use href="#i-download"/></svg>导出</button></div></div>
+          <div class="head-actions"><button class="btn" id="btn-clear-logs">清空日志</button><button class="btn" id="btn-export-logs"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>导出</button></div></div>
         <div class="card"><div class="card-body tight"><div class="table-wrap"><table class="tbl" style="min-width:640px"><thead><tr><th style="width:90px">时间</th><th style="width:110px">模块</th><th>操作</th><th style="width:110px">结果</th><th>详情</th></tr></thead><tbody id="log-rows"></tbody></table></div></div></div>
       </section>
 
@@ -1151,17 +1245,17 @@ body.auth-locked .login-shell{display:flex}
 
 <!-- ==================== 单据详情抽屉 ==================== -->
 <div class="mask" id="drawer-mask"></div>
-<aside class="drawer" id="drawer">
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true">
   <div class="drawer-head">
     <div><h2 id="drawer-title">单据详情</h2><p id="drawer-sub">—</p></div>
-    <button class="icon-btn" id="drawer-close"><svg class="ico"><use href="#i-close"/></svg></button>
+    <button class="icon-btn" id="drawer-close"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
-  <div class="drawer-tabs" id="drawer-tabs">
-    <div class="drawer-tab active" data-pane="overview">审核概览</div>
-    <div class="drawer-tab" data-pane="checks">规则明细</div>
-    <div class="drawer-tab" data-pane="policy">制度依据</div>
-    <div class="drawer-tab" data-pane="raw">原始票据</div>
-    <div class="drawer-tab" data-pane="flow">流程轨迹</div>
+  <div class="drawer-tabs" id="drawer-tabs" role="tablist" aria-label="单据详情分区">
+    <button type="button" role="tab" class="drawer-tab active" data-pane="overview" aria-selected="true" tabindex="0">审核概览</button>
+    <button type="button" role="tab" class="drawer-tab" data-pane="checks" aria-selected="false" tabindex="-1">规则明细</button>
+    <button type="button" role="tab" class="drawer-tab" data-pane="policy" aria-selected="false" tabindex="-1">制度依据</button>
+    <button type="button" role="tab" class="drawer-tab" data-pane="raw" aria-selected="false" tabindex="-1">原始票据</button>
+    <button type="button" role="tab" class="drawer-tab" data-pane="flow" aria-selected="false" tabindex="-1">流程轨迹</button>
   </div>
   <div class="drawer-body">
     <div class="pane active" id="pane-overview"></div>
@@ -1176,13 +1270,67 @@ body.auth-locked .login-shell{display:flex}
     <div class="pane" id="pane-flow"><div class="section-title">最近一次工作流轨迹</div><div id="drawer-trace"></div></div>
   </div>
   <div class="drawer-foot">
-    <button class="btn primary" id="btn-drawer-audit"><svg class="ico"><use href="#i-check"/></svg>发起审核</button>
-    <button class="btn" id="btn-drawer-flow"><svg class="ico"><use href="#i-flow"/></svg>送工作流</button>
-    <button class="btn" id="btn-drawer-export"><svg class="ico"><use href="#i-download"/></svg>导出报告</button>
+    <button class="btn primary" id="btn-drawer-audit"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>发起审核</button>
+    <button class="btn" id="btn-drawer-flow"><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg>送工作流</button>
+    <button class="btn" id="btn-drawer-export"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>导出报告</button>
     <span class="spacer"></span><span class="mini-note" id="drawer-source">—</span>
   </div>
 </aside>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<div class="mask confirm-mask" id="tpl-confirm-mask" aria-hidden="true">
+  <div class="confirm-box wide" role="dialog" aria-modal="true" aria-labelledby="tpl-confirm-title" aria-describedby="tpl-confirm-desc">
+    <h2 id="tpl-confirm-title">确认套用模板？</h2>
+    <p id="tpl-confirm-desc">将覆盖当前画布未发布的修改，已发布版本不受影响。取消可保留当前画布。</p>
+    <div style="display:flex;justify-content:flex-end;gap:8px">
+      <button type="button" class="btn" id="tpl-confirm-cancel">取消，保留改动</button>
+      <button type="button" class="btn primary" id="tpl-confirm-ok">确认覆盖并套用</button>
+    </div>
+  </div>
+</div>
+<div class="mask" id="rule-drawer-mask" aria-hidden="true"></div>
+<aside class="drawer" id="rule-drawer" role="dialog" aria-modal="true" aria-labelledby="rule-drawer-title" aria-hidden="true">
+  <div class="drawer-head">
+    <div><h2 id="rule-drawer-title">审批规则</h2><p>按 priority DESC 首条命中 · 仅对新增送审生效</p></div>
+    <button type="button" class="icon-btn" id="rule-drawer-close" aria-label="关闭审批规则抽屉"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="drawer-body">
+    <form id="rule-form" novalidate>
+      <div class="form-section">
+        <div class="form-section-head"><span class="sec-no">1</span>基本信息</div>
+        <div class="form-grid">
+          <div class="field grow-2"><label for="rule-name">规则名称<span class="req">*</span></label><input class="ctl" id="rule-name" placeholder="如 大额差旅审批" aria-describedby="rule-name-err"><span class="field-err" id="rule-name-err" role="alert"></span></div>
+          <div class="field"><label for="rule-priority">优先级 (-9999 ~ 9999)</label><input class="ctl num mono" id="rule-priority" inputmode="numeric" placeholder="0" aria-describedby="rule-priority-err"><span class="field-err" id="rule-priority-err" role="alert"></span></div>
+          <div class="field"><label>启用状态</label><div class="mode-switch"><button type="button" class="switch" id="rule-enabled" role="switch" aria-checked="true" aria-label="启用该规则"></button><b id="rule-enabled-text" style="font-size:12px">启用</b></div><span class="mini-note" id="rule-enabled-note"></span></div>
+        </div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-head"><span class="sec-no">2</span>匹配条件<span class="sec-hint">留空表示通配，金额区间含边界</span></div>
+        <div class="form-grid">
+          <div class="field"><label for="rule-category">费用类别</label><select class="ctl" id="rule-category"><option value="">全部类别</option><option value="meal">餐饮招待费 meal</option><option value="lodging">住宿费 lodging</option><option value="travel">差旅交通 travel</option><option value="transport">交通费 transport</option><option value="office">办公用品 office</option></select><span class="field-err"></span></div>
+          <div class="field"><label for="rule-department">申请部门</label><input class="ctl" id="rule-department" list="bill-department-list" placeholder="留空 = 全部部门" spellcheck="false"><span class="field-err"></span></div>
+          <div class="field"><label for="rule-min">最小金额</label><input class="ctl num mono" id="rule-min" inputmode="decimal" placeholder="留空 = 不限" aria-describedby="rule-range-err"><span class="field-err" id="rule-range-err" role="alert"></span></div>
+          <div class="field"><label for="rule-max">最大金额</label><input class="ctl num mono" id="rule-max" inputmode="decimal" placeholder="留空 = 不限"><span class="field-err"></span></div>
+        </div>
+      </div>
+      <div class="form-section">
+        <div class="form-section-head"><span class="sec-no human">3</span>三级审批人<span class="sec-hint">填角色名：manager / finance / cashier / admin</span></div>
+        <div class="form-grid">
+          <div class="field"><label for="rule-manager">① 部门经理 (managerAssignee)<span class="req">*</span></label><input class="ctl mono" id="rule-manager" placeholder="manager" spellcheck="false" aria-describedby="rule-assignee-err"><span class="field-err" id="rule-assignee-err" role="alert"></span></div>
+          <div class="field"><label for="rule-finance">② 财务 (financeAssignee)<span class="req">*</span></label><input class="ctl mono" id="rule-finance" placeholder="finance" spellcheck="false"></div>
+          <div class="field"><label for="rule-cashier">③ 出纳 (cashierAssignee)<span class="req">*</span></label><input class="ctl mono" id="rule-cashier" placeholder="cashier" spellcheck="false"></div>
+          <div class="field grow-3"><label>指派链路预览</label><div class="flow-chain" id="rule-chain-preview"></div></div>
+        </div>
+      </div>
+      <div class="notice" id="rule-live-preview">填写匹配条件后可查看命中预览。</div>
+      <p class="mini-note" style="margin:10px 0 0">仅对新增送审生效，不追溯在途实例；审批人填角色名而非用户名或中文名。</p>
+    </form>
+  </div>
+  <div class="drawer-foot">
+    <button type="button" class="btn primary" id="rule-save">保存规则</button>
+    <button type="button" class="btn" id="rule-cancel">取消</button>
+    <span class="spacer"></span><span class="mini-note" id="rule-form-hint">新增规则</span>
+  </div>
+</aside>
 <div class="mask confirm-mask" id="review-confirm-mask" aria-hidden="true">
   <div class="confirm-box" role="dialog" aria-modal="true" aria-labelledby="review-confirm-title" aria-describedby="review-confirm-desc">
     <h2 id="review-confirm-title">确认提交审批？</h2>
@@ -1211,7 +1359,7 @@ body.auth-locked .login-shell{display:flex}
       return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
     });
   };
-  var icon = function (name) { return '<svg class="ico"><use href="#i-' + name + '"/></svg>'; };
+  var icon = function (name) { return '<svg class="ico" aria-hidden="true"><use href="#i-' + name + '"/></svg>'; };
   var LABELS = {pass:'审核通过', review:'转人工复核', reject:'驳回报销', pending:'未审核'};
   var STATUS_TAG = {pass:'pass', review:'review', reject:'reject', pending:'pending'};
   var CATEGORY = {meal:'餐饮招待费', lodging:'住宿费', travel:'差旅交通', transport:'交通费', office:'办公用品', '':'-'};
@@ -1259,10 +1407,16 @@ body.auth-locked .login-shell{display:flex}
     billSeq: 0, billAbort: null, billRecent: [],
     billPane: 'list', billDetailId: '', billDetailSeq: 0, billEditId: '',
     billDetailLoading: false, billDetailHistoryAbort: null, billDetailStepsAbort: null,
+    billPendingSubmit: null,
     /* 人工审核工作台状态：数据源仅 gatewayGet('/api/approval/tasks') */
     review: {items: [], page: 1, size: 10, keyword: '', verdict: 'all', loadState: 'idle', error: '',
       selectedId: '', decision: '', seq: 0, reportSeq: 0, inflight: {}},
-    reviewListAbort: null, reviewReportAbort: null
+    reviewListAbort: null, reviewReportAbort: null,
+    /* 设计器状态：覆盖保护与首次加载竞态 */
+    designer: {ready: null, dirty: false, loading: false, currentTpl: ''},
+    /* 审批规则视图状态 */
+    rules: {items: [], departments: [], page: 1, size: HISTORY_SIZE, total: 0, totalPages: 1,
+      degraded: false, requestId: '', loading: false, error: '', seq: 0, editingId: ''}
   };
 
   /* ---------------------- 基础工具 ---------------------- */
@@ -1280,9 +1434,94 @@ body.auth-locked .login-shell{display:flex}
     el.textContent = text;
     /* toast 只做视觉提示；读屏播报统一由页面内 aria-live 区域负责，避免双重播报 */
     el.className = 'toast show' + (isError ? ' err' : '');
+    el.setAttribute('role', isError ? 'alert' : 'status');
+    el.setAttribute('aria-live', isError ? 'assertive' : 'polite');
     clearTimeout(el._timer);
     el._timer = setTimeout(function () { el.className = 'toast'; }, 3600);
   }
+  /* ---------------------- 统一对话框栈：焦点陷阱 + 栈式 Esc + 关闭还原 ---------------------- */
+  var dialogStack = [];
+  function dialogFocusable(panel) {
+    if (!panel) return [];
+    var sel = 'button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    var nodes = panel.querySelectorAll(sel), list = [];
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i].offsetParent !== null || nodes[i] === document.activeElement) list.push(nodes[i]);
+    }
+    return list;
+  }
+  function pushDialog(mask, panel, focusEl) {
+    if (!mask) return;
+    mask.setAttribute('aria-hidden', 'false');
+    for (var i = dialogStack.length - 1; i >= 0; i--) if (dialogStack[i].mask === mask) dialogStack.splice(i, 1);
+    dialogStack.push({mask: mask, panel: panel || mask, focusReturn: document.activeElement});
+    setTimeout(function () {
+      var target = focusEl || dialogFocusable(panel || mask)[0];
+      if (target && typeof target.focus === 'function') { try { target.focus(); } catch (e) {} }
+    }, 0);
+  }
+  function popDialog(mask) {
+    var idx = -1;
+    for (var i = dialogStack.length - 1; i >= 0; i--) if (dialogStack[i].mask === mask) { idx = i; break; }
+    if (idx < 0) return;
+    var entry = dialogStack.splice(idx, 1)[0];
+    entry.mask.setAttribute('aria-hidden', 'true');
+    var back = entry.focusReturn;
+    if (back && typeof back.focus === 'function' && !back.closest('[aria-hidden="true"]')) {
+      try { back.focus(); } catch (e) {}
+    }
+  }
+  function closeTopDialog() {
+    var top = dialogStack[dialogStack.length - 1];
+    if (!top) return false;
+    var id = top.mask.id;
+    if (id === 'drawer-mask') closeDrawer();
+    else if (id === 'review-confirm-mask') closeReviewConfirm();
+    else if (id === 'tpl-confirm-mask') closeTplConfirm();
+    else if (id === 'rule-drawer-mask') closeRuleDrawer();
+    else popDialog(top.mask);
+    return true;
+  }
+  function closeAllDialogs() {
+    while (dialogStack.length) {
+      var top = dialogStack.pop();
+      top.mask.setAttribute('aria-hidden', 'true');
+      if (top.mask.id === 'drawer-mask') { var d = $('drawer'); if (d) d.classList.remove('show'); top.mask.classList.remove('show'); }
+      if (top.mask.id === 'rule-drawer-mask') { var rd = $('rule-drawer'); if (rd) rd.classList.remove('show'); top.mask.classList.remove('show'); }
+      if (top.mask.id === 'tpl-confirm-mask') top.mask.classList.remove('show');
+      if (top.mask.id === 'review-confirm-mask') top.mask.classList.remove('show');
+    }
+  }
+  document.addEventListener('keydown', function (e) {
+    var top = dialogStack[dialogStack.length - 1];
+    if (!top) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeTopDialog(); return; }
+    if (e.key === 'Tab') {
+      var items = dialogFocusable(top.panel);
+      if (!items.length) return;
+      var first = items[0], last = items[items.length - 1], cur = document.activeElement;
+      if (e.shiftKey && (cur === first || !top.panel.contains(cur))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (cur === last || !top.panel.contains(cur))) { e.preventDefault(); first.focus(); }
+    }
+  });
+  /* 统一 WAI-ARIA Tabs：方向键 + Home/End 切换并移动 roving tabindex */
+  document.addEventListener('keydown', function (e) {
+    var tab = e.target && e.target.closest ? e.target.closest('[role="tab"]') : null;
+    if (!tab || !/^(ArrowLeft|ArrowRight|ArrowUp|ArrowDown|Home|End)$/.test(e.key)) return;
+    var tablist = tab.closest('[role="tablist"]');
+    if (!tablist) return;
+    var tabs = Array.prototype.slice.call(tablist.querySelectorAll('[role="tab"]'));
+    if (tabs.length < 2) return;
+    var idx = tabs.indexOf(tab), next = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (idx + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (idx - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tabs.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    tabs[next].click();
+    tabs[next].focus();
+  });
   /* ---------------------- 登录鉴权（真实后端：POST /api/auth/login 签发 token） ---------------------- */
   function isAuthed(){
     try{return !!getToken();}catch(e){return false;}
@@ -1312,6 +1551,16 @@ body.auth-locked .login-shell{display:flex}
       sessionStorage.removeItem(AUTH_USER_KEY);sessionStorage.removeItem(AUTH_ROLE_KEY);
       sessionStorage.removeItem(AUTH_NAME_KEY);sessionStorage.removeItem(REDIRECT_KEY);
     }catch(e){}
+    /* 退出登录必须清空全部视图态与待办徽标，避免下一个角色看到上一个角色的缓存 */
+    state.records = []; state.active = null; state.logs = [];
+    state.bills.items = []; state.bills.total = 0; state.bills.stats = null; state.bills.page = 1; state.bills.degraded = false;
+    state.history.items = []; state.history.total = 0; state.history.stats = null; state.history.page = 1; state.history.degraded = false;
+    state.review.items = []; state.review.selectedId = ''; state.review.decision = ''; state.review.loadState = 'idle'; state.review.inflight = {};
+    state.rules.items = []; state.rules.departments = []; state.rules.total = 0; state.rules.page = 1; state.rules.editingId = ''; state.rules.loaded = false;
+    state.designer.dirty = false; state.designer.currentTpl = '';
+    ['nav-todo','bell-badge','nav-review-badge'].forEach(function(id){var el=$(id);if(el){el.hidden=true;el.textContent='0';}});
+    ['bill-live','review-live','hist-live','rules-live'].forEach(function(id){var el=$(id);if(el)el.textContent='';});
+    closeAllDialogs();
   }
   /* 顶部导航渲染当前登录用户：显示名 + 角色中文名 */
   var ROLE_LABEL = {admin:'系统管理员', manager:'部门经理', finance:'财务审核', cashier:'出纳'};
@@ -1515,7 +1764,7 @@ body.auth-locked .login-shell{display:flex}
   /* ---------------------- 导航 ---------------------- */
   var VIEW_TITLE = {
     dashboard:'工作台概览', review:'人工审核工作台', invoices:'费用单据审核', bills:'业务单据', todo:'我的待办', ai:'AI 能力中心',
-    knowledge:'制度知识库', flow:'流程中心', activiti:'Activiti 审批流',
+    knowledge:'制度知识库', flow:'流程中心', rules:'审批规则', activiti:'Activiti 审批流',
     history:'审核历史', settings:'接口与集成', logs:'操作日志'
   };
   /* 一级模块 → 各自的子视图（顺序即二级 tab 顺序）。section 保持原样，仅在此归并。 */
@@ -1524,7 +1773,7 @@ body.auth-locked .login-shell{display:flex}
     review:    [{v:'review', t:'人工审核'}],
     workdocs:  [{v:'bills', t:'业务单据'}, {v:'history', t:'审核历史'}],
     smart:     [{v:'ai', t:'AI 能力中心'}, {v:'knowledge', t:'制度知识库'}],
-    process:   [{v:'flow', t:'流程中心'}, {v:'activiti', t:'Activiti 审批流'}],
+    process:   [{v:'flow', t:'流程中心'}, {v:'rules', t:'审批规则'}, {v:'activiti', t:'Activiti 审批流'}],
     system:    [{v:'settings', t:'接口与集成'}, {v:'logs', t:'操作日志'}]
   };
   /* 反查：任一 view 属于哪个一级模块 */
@@ -1575,10 +1824,13 @@ body.auth-locked .login-shell{display:flex}
     if (view === 'todo') renderTodo();
     if (view === 'review') loadReviewTasks();
     if (view === 'history') { if (state.history.dirty) { state.history.dirty = false; state.history.page = 1; } loadHistory(); }
-    if (view === 'bills') { if (state.bills.dirty) { state.bills.dirty = false; state.bills.page = 1; } showBillPane('list'); }
+    if (view === 'bills') { if (state.bills.dirty) { state.bills.dirty = false; state.bills.page = 1; } showBillPane('list');
+      /* 部门候选来自规则接口：首次进入台账时静默拉取一次，填充「申请部门」datalist */
+      if (!state.rules.departments.length && !state.rules.loading && !state.rules.loaded) loadApprovalRules(); }
+    if (view === 'rules') loadApprovalRules();
     if (view === 'activiti') {
-      /* 进入流程设计器时确保画布在可见状态下重算尺寸并渲染，避免隐藏时初始化导致空白/无响应 */
-      setTimeout(function () { ensureDesignerReady(); }, 60);
+      /* 设计器 modeler 延迟到首次进入本视图再初始化，避免首屏加载 bpmn-js 与隐藏画布初始化空白 */
+      ensureDesignerReady();
     }
     window.scrollTo(0, 0);
   }
@@ -1734,7 +1986,12 @@ body.auth-locked .login-shell{display:flex}
       : '<p class="mini-note">暂无待处理单据。</p>';
   }
   function renderAll() {
-    renderCategoryFilter(); renderTable(); renderDashboard(); renderKb(); renderFlowDefs(); renderLogs();
+    if (state.renderAllQueued) return;
+    state.renderAllQueued = true;
+    Promise.resolve().then(function () {
+      state.renderAllQueued = false;
+      renderCategoryFilter(); renderTable(); renderDashboard(); renderKb(); renderFlowDefs(); renderLogs();
+    });
   }
 
   /* ---------------------- 抽屉 ---------------------- */
@@ -1744,13 +2001,21 @@ body.auth-locked .login-shell{display:flex}
     state.active = key;
     renderDrawer(); renderTable();
     $('drawer').classList.add('show'); $('drawer-mask').classList.add('show');
+    pushDialog($('drawer-mask'), $('drawer'), $('drawer-close'));
   }
   function closeDrawer() {
+    if (!$('drawer').classList.contains('show')) return;
     $('drawer').classList.remove('show'); $('drawer-mask').classList.remove('show');
+    popDialog($('drawer-mask'));
   }
   function setPane(name) {
     state.pane = name;
-    $$('.drawer-tab').forEach(function (el) { el.classList.toggle('active', el.dataset.pane === name); });
+    $$('.drawer-tab').forEach(function (el) {
+      var on = el.dataset.pane === name;
+      el.classList.toggle('active', on);
+      el.setAttribute('aria-selected', on ? 'true' : 'false');
+      el.tabIndex = on ? 0 : -1;
+    });
     $$('.pane').forEach(function (el) { el.classList.toggle('active', el.id === 'pane-' + name); });
   }
   function renderDrawer() {
@@ -1923,6 +2188,7 @@ body.auth-locked .login-shell{display:flex}
     $('ai-chip').textContent = useLlm ? 'AI 抽取模式 · LLM' : '规则抽取模式';
     $('ai-chip').className = 'tag ' + (useLlm ? 'info' : 'pending');
     $('ai-switch').classList.toggle('on', !!useLlm);
+    $('ai-switch').setAttribute('aria-checked', useLlm ? 'true' : 'false');
     $('ai-switch-text').textContent = useLlm ? 'LLM 抽取（含降级留痕）' : '规则抽取';
     $('btn-toggle-ai').textContent = useLlm ? '切回规则抽取' : '切换 AI 抽取';
   }
@@ -2258,7 +2524,10 @@ body.auth-locked .login-shell{display:flex}
   function billSetErr(id, msg) {
     var el = $(id); if (el) el.textContent = msg || '';
     var input = $(id.replace(/^err-/, 'bill-'));
-    if (input) { if (msg) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid'); }
+    if (input) {
+      if (msg) { input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', id); }
+      else { input.removeAttribute('aria-invalid'); input.setAttribute('aria-describedby', id); }
+    }
   }
   function numOf(id) {
     var raw = billField(id);
@@ -2270,7 +2539,7 @@ body.auth-locked .login-shell{display:flex}
     var box = $('bill-check'); if (!box) return;
     var amount = numOf('bill-amount'), tax = numOf('bill-tax'), total = numOf('bill-total');
     box.className = 'bill-amount-check';
-    var icon = '<svg class="ico"><use href="#i-check"/></svg>';
+    var icon = '<svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>';
     if (amount == null || total == null) {
       box.classList.add('idle');
       box.innerHTML = icon + '<span>填写金额后自动校验勾稽关系</span>';
@@ -2284,7 +2553,7 @@ body.auth-locked .login-shell{display:flex}
       box.innerHTML = icon + '<span>金额勾稽一致：<b>' + money(amount) + ' + ' + money(t) + ' = ' + money(total) + '</b></span>';
     } else {
       box.classList.add('bad');
-      box.innerHTML = '<svg class="ico"><use href="#i-alert"/></svg><span>金额不一致：<b>' + money(amount) + ' + ' + money(t) + ' = ' + money(expected) +
+      box.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#i-alert"/></svg><span>金额不一致：<b>' + money(amount) + ' + ' + money(t) + ' = ' + money(expected) +
         '</b>，与价税合计 ' + money(total) + ' 相差 ' + money(Math.abs(expected - total)) + '（仍可保存，用于演示规则拦截）</span>';
     }
   }
@@ -2303,7 +2572,11 @@ body.auth-locked .login-shell{display:flex}
       billSetErr(pair[1], bad ? pair[2] : '');
       if (bad) ok = false;
     });
-    if (!ok) { toast('请先补全必填字段', true); }
+    if (!ok) {
+      toast('请先补全必填字段', true);
+      var first = $$('#bill-form [aria-invalid="true"]')[0];
+      if (first) first.focus();
+    }
     return ok;
   }
   function billPayload() {
@@ -2311,6 +2584,7 @@ body.auth-locked .login-shell{display:flex}
       invoice_code: billField('bill-code'),
       invoice_number: billField('bill-number'),
       issue_date: billField('bill-date'),
+      department: billField('bill-department'),
       seller: billField('bill-seller'),
       seller_tax_id: billField('bill-seller-tax'),
       buyer: billField('bill-buyer'),
@@ -2328,6 +2602,7 @@ body.auth-locked .login-shell{display:flex}
     if (p.invoice_code) lines.push('发票代码: ' + p.invoice_code);
     lines.push('发票号码: ' + p.invoice_number);
     if (p.issue_date) lines.push('开票日期: ' + p.issue_date);
+    if (p.department) lines.push('申请部门: ' + p.department);
     if (p.buyer) lines.push('购买方名称: ' + p.buyer);
     if (p.buyer_tax_id) lines.push('购买方税号: ' + p.buyer_tax_id);
     lines.push('销售方名称: ' + p.seller);
@@ -2383,19 +2658,56 @@ body.auth-locked .login-shell{display:flex}
       toast('保存失败：' + reasonOf(e), true);
     } finally { if (btn) btn.disabled = false; }
   }
+  function formatApprovers(d) {
+    var a = d && d.approvers;
+    if (!a) return '';
+    var ord = ['①','②','③'];
+    if (Array.isArray(a)) return a.map(function (x, i) {
+      var who = typeof x === 'string' ? x : (x.assignee_name || x.assignee || x.name || x.role || '—');
+      var role = (x && x.role) ? (x.role + '=') : '';
+      return (ord[i] || (i + 1) + '.') + ' ' + role + who;
+    }).join(' → ');
+    if (typeof a === 'object') return ['manager', 'finance', 'cashier'].map(function (k, i) {
+      return (ord[i] || '') + ' ' + k + '=' + (a[k + '_assignee'] || a[k] || '—');
+    }).join(' → ');
+    return String(a);
+  }
   async function auditSavedBill(billId, payload) {
     try {
       var data = await gatewayPost('/api/approval/start', {
-        raw_text: toRawText(payload), invoice_id: billId, business_key: billId, assignee: 'reviewer'
+        raw_text: toRawText(payload), invoice_id: billId, business_key: billId, assignee: 'reviewer',
+        category: payload.category || '', department: payload.department || '', total: payload.total
       });
-      log('业务单据', 'POST /api/approval/start', '成功', '实例 ' + data.instance_id + ' · ' + billId);
-      toast('已送审：实例 ' + data.instance_id + '（结论稍后写入审核历史）');
-      $('bill-live').textContent = '单据 ' + billId + ' 已送审，实例 ' + data.instance_id;
+      var chain = formatApprovers(data), ruleId = data.matched_rule_id != null ? (' · 命中规则 #' + data.matched_rule_id) : '';
+      var msg = '已送审：实例 ' + data.instance_id + (chain ? ' · ' + chain : '') + ruleId;
+      log('业务单据', 'POST /api/approval/start', '成功', msg);
+      toast(msg);
+      $('bill-live').textContent = '单据 ' + billId + ' 已送审 · ' + msg;
+      state.billPendingSubmit = null;
+      state.bills.dirty = true;
       showBillPane('list');
     } catch (e) {
+      state.billPendingSubmit = {billId: billId, payload: payload};
       log('业务单据', 'POST /api/approval/start', '失败', reasonOf(e));
       toast('单据已保存，但送审失败：' + reasonOf(e), true);
     }
+  }
+  function billPayloadFromRow(b) {
+    return {
+      invoice_code: b.invoice_code || '', invoice_number: b.invoice_number || '',
+      issue_date: b.issue_date || '', department: b.department || '',
+      seller: b.seller || '', seller_tax_id: b.seller_tax_id || '',
+      buyer: b.buyer || '', buyer_tax_id: b.buyer_tax_id || '',
+      category: b.category || '', amount: b.amount, tax: b.tax, total: b.total,
+      source: b.source || '手工录入', extractor: b.extractor || 'form'
+    };
+  }
+  async function resubmitStart(billId) {
+    var cached = state.billPendingSubmit && state.billPendingSubmit.billId === billId ? state.billPendingSubmit.payload : null;
+    var payload = cached || billPayloadFromRow(findBill(billId));
+    if (!payload || !payload.invoice_number) { toast('未找到该单据的送审数据，请刷新列表后重试', true); return; }
+    toast('正在重新送审 ' + billId + '…');
+    await auditSavedBill(billId, payload);
   }
   function findBill(billId) {
     for (var i = 0; i < state.bills.items.length; i++) {
@@ -2406,6 +2718,7 @@ body.auth-locked .login-shell{display:flex}
   function fillBillForm(b) {
     var map = {
       'bill-code': b.invoice_code, 'bill-number': b.invoice_number, 'bill-date': b.issue_date,
+      'bill-department': b.department,
       'bill-category': b.category, 'bill-source': b.source, 'bill-extractor': b.extractor,
       'bill-seller': b.seller, 'bill-seller-tax': b.seller_tax_id,
       'bill-buyer': b.buyer, 'bill-buyer-tax': b.buyer_tax_id,
@@ -2491,13 +2804,16 @@ body.auth-locked .login-shell{display:flex}
         '<div class="mini-note">' + esc(b.source || '-') + ' · ' + esc(b.extractor || '-') + '</div></td>' +
         '<td class="mono">' + esc(b.invoice_number || '-') + '<div class="mini-note">' + esc(b.invoice_code || '') + '</div></td>' +
         '<td>' + esc(b.seller || '-') + '<div class="mini-note">' + esc(b.buyer || '') + '</div></td>' +
-        '<td>' + esc(CATEGORY[b.category] || b.category || '-') + '</td>' +
+        '<td>' + esc(CATEGORY[b.category] || b.category || '-') +
+        (b.department ? '<div class="mini-note">' + esc(b.department) + '</div>' : '') + '</td>' +
         '<td class="right num">' + money(b.total) + '<div class="mini-note">' + esc(b.issue_date || '') + '</div></td>' +
         '<td>' + billStatusTag(b) + '<div class="mini-note">' + esc(b.business_key || '') + '</div>' +
-        (b.bill_status === 'rejected' ? '<div class="mini-note" style="color:var(--risk)">已驳回，可编辑后重送</div>' : '') + '</td>' +
+        (b.bill_status === 'rejected' ? '<div class="mini-note" style="color:var(--ink-reject)">已驳回，可编辑后重送</div>' : '') + '</td>' +
         '<td class="mini-note">' + esc(String(b.created_at || '').replace('T', ' ')) + '</td>' +
         '<td><button class="link-btn" data-bill-detail="' + esc(b.bill_id || '') + '">详情</button>' +
-        (b.bill_status === 'rejected' ? ' <button class="link-btn" data-bill-resubmit="' + esc(b.bill_id || '') + '">编辑重送</button>' : '') + '</td>' +
+        (b.bill_status === 'rejected' ? ' <button class="link-btn" data-bill-resubmit="' + esc(b.bill_id || '') + '">编辑重送</button>' : '') +
+        ((b.bill_status === 'pending' || (state.billPendingSubmit && state.billPendingSubmit.billId === b.bill_id)) ?
+          ' <button class="link-btn" data-bill-resend="' + esc(b.bill_id || '') + '">重新送审</button>' : '') + '</td>' +
         '</tr>';
     }).join('') : '<tr><td colspan="8"><div class="tbl-empty">' +
       (state.bills.degraded ? '单据台账暂不可用' : '暂无业务单据，点击右上角「新增单据」录入') + '</div></td></tr>';
@@ -2513,7 +2829,7 @@ body.auth-locked .login-shell{display:flex}
       ? '<div class="notice warn" style="margin:10px 14px">返回数据被标记为降级（degraded），请检查网关与数据库状态。requestId: ' + esc(state.bills.requestId) + '</div>' : '';
   }
   function resetBillForm() {
-    ['bill-code','bill-number','bill-seller','bill-seller-tax','bill-buyer','bill-buyer-tax','bill-amount','bill-tax','bill-total'].forEach(function (id) {
+    ['bill-code','bill-number','bill-department','bill-seller','bill-seller-tax','bill-buyer','bill-buyer-tax','bill-amount','bill-tax','bill-total'].forEach(function (id) {
       var el = $(id); if (el) el.value = '';
     });
     $('bill-date').value = dayOffset(0);
@@ -2522,6 +2838,348 @@ body.auth-locked .login-shell{display:flex}
     $('bill-extractor').value = 'form';
     ['err-code','err-number','err-date','err-seller','err-amount','err-total'].forEach(function (id) { billSetErr(id, ''); });
     refreshAmountCheck();
+  }
+
+  /* ==================== 审批规则视图（approval_rule · 真实数据） ==================== */
+  var RULE_ROLES = ['manager', 'finance', 'cashier', 'admin'];
+  function ruleIsFallback(r) { return Number(r && r.priority) === -999; }
+  function ruleNum(v) { return v === '' || v == null ? null : Number(v); }
+  function ruleMatch(r, category, department, amount) {
+    if (!r || Number(r.enabled) !== 1) return false;
+    if (r.category && String(r.category) !== (category || '')) return false;
+    if (r.department && String(r.department) !== (department || '')) return false;
+    var min = ruleNum(r.min_amount), max = ruleNum(r.max_amount);
+    if (amount != null && min != null && Number(amount) < min) return false;
+    if (amount != null && max != null && Number(amount) > max) return false;
+    return true;
+  }
+  function findMatchingRule(rules, category, department, amount) {
+    var sorted = (rules || []).slice().sort(function (a, b) {
+      return Number(b.priority || 0) - Number(a.priority || 0) || Number(a.rule_id || 0) - Number(b.rule_id || 0);
+    });
+    for (var i = 0; i < sorted.length; i++) {
+      if (ruleMatch(sorted[i], category, department, amount)) return sorted[i];
+    }
+    return null;
+  }
+  function fillDepartmentDatalist(names) {
+    var dl = $('bill-department-list');
+    if (!dl) return;
+    var set = {};
+    (state.rules.departments || []).forEach(function (d) { if (d) set[d] = 1; });
+    (names || []).forEach(function (d) { if (d) set[d] = 1; });
+    dl.innerHTML = Object.keys(set).sort().map(function (d) {
+      return '<option value="' + esc(d) + '"></option>';
+    }).join('');
+  }
+  function ruleAmountText(r) {
+    var min = ruleNum(r.min_amount), max = ruleNum(r.max_amount);
+    return (min == null ? '不限' : '¥' + Number(min).toFixed(2)) + ' – ' +
+      (max == null ? '不限' : '¥' + Number(max).toFixed(2));
+  }
+  function ruleOverlapPairs(list) {
+    var active = (list || []).filter(function (r) { return Number(r.enabled) === 1; });
+    var pairs = [];
+    for (var i = 0; i < active.length; i++) {
+      for (var j = i + 1; j < active.length; j++) {
+        var a = active[i], b = active[j];
+        if (a.category && b.category && a.category !== b.category) continue;
+        if (a.department && b.department && a.department !== b.department) continue;
+        var amin = ruleNum(a.min_amount), amax = ruleNum(a.max_amount);
+        var bmin = ruleNum(b.min_amount), bmax = ruleNum(b.max_amount);
+        if (amax != null && bmin != null && amax < bmin) continue;
+        if (bmax != null && amin != null && bmax < amin) continue;
+        pairs.push([a, b]);
+      }
+    }
+    return pairs;
+  }
+  function renderRuleStats() {
+    var items = state.rules.items || [];
+    var enabled = items.filter(function (r) { return Number(r.enabled) === 1; }).length;
+    var fallback = items.filter(ruleIsFallback).length;
+    $('rules-stat-total').textContent = items.length;
+    $('rules-stat-enabled').textContent = enabled;
+    $('rules-stat-disabled').textContent = items.length - enabled;
+    $('rules-stat-fallback').textContent = fallback;
+    var pairs = ruleOverlapPairs(items);
+    $('rules-overlap-hint').textContent = pairs.length
+      ? ('检测到 ' + pairs.length + ' 组区间重叠，按 priority DESC 首条命中')
+      : '区间重叠时按优先级排序，首条命中生效';
+    $('rules-degraded').innerHTML = pairs.length
+      ? '<div class="notice warn" style="margin:10px 14px">存在 ' + pairs.length +
+        ' 组启用的规则区间重叠（含边界）：优先级较高者先命中，请核对优先级与区间设置。</div>' : '';
+  }
+  function renderRules() {
+    var all = state.rules.items || [];
+    var totalPages = Math.max(1, Math.ceil(all.length / state.rules.size));
+    if (state.rules.page > totalPages) state.rules.page = totalPages;
+    var start = (state.rules.page - 1) * state.rules.size;
+    var rows = all.slice(start, start + state.rules.size);
+    renderRuleStats();
+    $('rules-rows').innerHTML = rows.length ? rows.map(function (r) {
+      var fb = ruleIsFallback(r), on = Number(r.enabled) === 1;
+      var conds = [];
+      if (r.category) conds.push('<span class="tag info">' + esc(CATEGORY[r.category] || r.category) + '</span>');
+      if (r.department) conds.push('<span class="tag info">' + esc(r.department) + '</span>');
+      if (!conds.length) conds.push('<span class="tag info">全部类别 / 全部部门</span>');
+      var chain = ['① 部门经理', '② 财务', '③ 出纳'].map(function (label, i) {
+        var key = ['manager_assignee', 'finance_assignee', 'cashier_assignee'][i];
+        return '<span>' + label + '：<b>' + esc(r[key] || '—') + '</b></span>';
+      }).join('');
+      var acts = ['<button type="button" class="link-btn" data-rule-edit="' + esc(r.rule_id) + '">编辑</button>'];
+      if (!fb) {
+        acts.push('<button type="button" class="link-btn" data-rule-toggle="' + esc(r.rule_id) + '">' +
+          (on ? '停用' : '启用') + '</button>');
+        acts.push('<button type="button" class="link-btn" data-rule-delete="' + esc(r.rule_id) + '">删除</button>');
+      }
+      return '<tr' + (fb ? ' class="rule-fallback-row"' : '') + '>' +
+        '<td class="right mono">' + esc(r.priority == null ? '—' : r.priority) +
+        (fb ? ' <span class="tag pending" title="兜底规则不可删除、不可停用、不可改优先级">兜底·不可删除</span>' : '') + '</td>' +
+        '<td>' + esc(r.rule_name || '—') + '</td>' +
+        '<td><div class="chip-row">' + conds.join('') + '</div><div class="mono mini-note">' + esc(ruleAmountText(r)) + '</div></td>' +
+        '<td><div class="rule-assignee-chain">' + chain + '</div></td>' +
+        '<td>' + (on ? '<span class="tag pass">启用</span>' : '<span class="tag pending">停用</span>') + '</td>' +
+        '<td>' + acts.join(' ') + '</td></tr>';
+    }).join('') : '<tr><td colspan="6"><div class="tbl-empty">' +
+      (state.rules.error ? '规则加载失败：' + esc(state.rules.error) : '暂无审批规则，点击「新增规则」创建') + '</div></td></tr>';
+    $('rules-count').textContent = '共 ' + all.length + ' 条规则';
+    $('rules-page-info').textContent = state.rules.page + ' / ' + totalPages;
+    $('rules-page-prev').disabled = state.rules.page <= 1;
+    $('rules-page-next').disabled = state.rules.page >= totalPages;
+    $('rules-wrap').setAttribute('aria-busy', state.rules.loading ? 'true' : 'false');
+    if (state.rules.requestId) $('rules-live').textContent = '审批规则共 ' + all.length + ' 条，requestId ' + state.rules.requestId;
+  }
+  async function loadApprovalRules() {
+    var s = state.rules, mySeq = ++s.seq;
+    s.loading = true; s.error = '';
+    $('rules-wrap').setAttribute('aria-busy', 'true');
+    try {
+      var r = await gatewayGet('/api/approval/rules', {}, 'rulesAbort');
+      if (mySeq !== s.seq) return;
+      var d = r.data || {};
+      var list = Array.isArray(d) ? d : (Array.isArray(d.rules) ? d.rules : []);
+      list = list.slice().sort(function (a, b) {
+        return Number(b.priority || 0) - Number(a.priority || 0) || Number(a.rule_id || 0) - Number(b.rule_id || 0);
+      });
+      s.items = list;
+      s.departments = Array.isArray(d.departments) ? d.departments : [];
+      s.loaded = true;
+      s.degraded = !!r.degraded;
+      s.requestId = r.requestId || '';
+      fillDepartmentDatalist(s.departments);
+      renderRules();
+      if (s.degraded) {
+        $('rules-degraded').innerHTML = '<div class="notice warn" style="margin:10px 14px">规则数据被标记为降级（degraded），请检查网关与数据库状态。requestId: ' + esc(s.requestId) + '</div>';
+      }
+    } catch (e) {
+      if (mySeq !== s.seq) return;
+      s.error = reasonOf(e);
+      s.items = [];
+      renderRules();
+      $('rules-live').textContent = '审批规则加载失败：' + s.error;
+    } finally {
+      if (mySeq === s.seq) s.loading = false;
+      $('rules-wrap').setAttribute('aria-busy', 'false');
+    }
+  }
+  var RULE_ERR_INPUTS = {
+    'rule-name-err': ['rule-name'],
+    'rule-priority-err': ['rule-priority'],
+    'rule-range-err': ['rule-min', 'rule-max'],
+    'rule-assignee-err': ['rule-manager', 'rule-finance', 'rule-cashier']
+  };
+  function ruleFieldErr(id, msg) {
+    var el = $(id); if (el) el.textContent = msg || '';
+    (RULE_ERR_INPUTS[id] || []).forEach(function (iid) {
+      var input = $(iid);
+      if (!input) return;
+      if (msg) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+    });
+  }
+  function setRuleEnabledUi(on) {
+    var sw = $('rule-enabled');
+    sw.setAttribute('aria-checked', on ? 'true' : 'false');
+    $('rule-enabled-text').textContent = on ? '启用' : '停用';
+    var fb = state.rules.editingId && ruleIsFallback(findRuleById(state.rules.editingId));
+    sw.disabled = !!fb;
+    $('rule-enabled-note').textContent = fb ? '兜底规则必须保持启用' : '';
+  }
+  function findRuleById(id) {
+    var list = state.rules.items || [];
+    for (var i = 0; i < list.length; i++) if (String(list[i].rule_id) === String(id)) return list[i];
+    return null;
+  }
+  function updateRuleChainPreview() {
+    var vals = [billVal('rule-manager'), billVal('rule-finance'), billVal('rule-cashier')];
+    var labels = ['① 部门经理', '② 财务', '③ 出纳'];
+    $('rule-chain-preview').innerHTML = vals.map(function (v, i) {
+      return '<span class="flow-node human"><b>' + labels[i] + '</b><small>' + esc(v || '待填写角色名') + '</small></span>' +
+        (i < 2 ? '<span class="flow-arrow">→</span>' : '');
+    }).join('');
+  }
+  function billVal(id) { var el = $(id); return el ? String(el.value || '').trim() : ''; }
+  function updateRuleLivePreview() {
+    var draft = {
+      enabled: $('rule-enabled').getAttribute('aria-checked') === 'true',
+      category: billVal('rule-category'), department: billVal('rule-department'),
+      min_amount: billVal('rule-min') === '' ? null : Number(billVal('rule-min')),
+      max_amount: billVal('rule-max') === '' ? null : Number(billVal('rule-max')),
+      priority: billVal('rule-priority') === '' ? 0 : Number(billVal('rule-priority')),
+      rule_name: billVal('rule-name') || '（未命名）',
+      manager_assignee: billVal('rule-manager'), finance_assignee: billVal('rule-finance'),
+      cashier_assignee: billVal('rule-cashier')
+    };
+    var others = (state.rules.items || []).filter(function (r) {
+      return !state.rules.editingId || String(r.rule_id) !== String(state.rules.editingId);
+    });
+    var hit = findMatchingRule([draft].concat(others), draft.category, draft.department, 1000);
+    var box = $('rule-live-preview');
+    if (!hit) { box.textContent = '当前条件无法匹配任何规则，请检查金额区间或启用状态。'; return; }
+    box.className = 'notice' + (hit.rule_id === undefined ? '' : ' warn');
+    box.innerHTML = '按 priority DESC 模拟 ¥1000.00 命中：<b>' + esc(hit.rule_name) +
+      '</b>（优先级 ' + esc(hit.priority) + '）· ① ' + esc(hit.manager_assignee) + ' → ② ' +
+      esc(hit.finance_assignee) + ' → ③ ' + esc(hit.cashier_assignee) + '。' +
+      (hit.rule_id === undefined ? ' 保存后即生效。' : ' 注意：当前已有更高优先级规则命中，保存后需调整优先级才会生效。');
+  }
+  function openRuleDrawer(rule) {
+    var edit = !!rule, fb = edit && ruleIsFallback(rule);
+    state.rules.editingId = edit ? rule.rule_id : '';
+    $('rule-drawer-title').textContent = edit ? '编辑审批规则' : '新增审批规则';
+    $('rule-form-hint').textContent = edit ? ('规则 #' + rule.rule_id + (fb ? ' · 兜底规则' : '')) : '新增规则';
+    $('rule-name').value = edit ? (rule.rule_name || '') : '';
+    $('rule-priority').value = edit && rule.priority != null ? String(rule.priority) : '0';
+    $('rule-priority').disabled = !!fb;
+    $('rule-category').value = edit ? (rule.category || '') : '';
+    $('rule-department').value = edit ? (rule.department || '') : '';
+    $('rule-min').value = edit && rule.min_amount != null ? String(rule.min_amount) : '';
+    $('rule-max').value = edit && rule.max_amount != null ? String(rule.max_amount) : '';
+    $('rule-manager').value = edit ? (rule.manager_assignee || '') : 'manager';
+    $('rule-finance').value = edit ? (rule.finance_assignee || '') : 'finance';
+    $('rule-cashier').value = edit ? (rule.cashier_assignee || '') : 'cashier';
+    setRuleEnabledUi(edit ? Number(rule.enabled) === 1 : true);
+    ['rule-name-err', 'rule-priority-err', 'rule-range-err', 'rule-assignee-err'].forEach(function (id) { ruleFieldErr(id, ''); });
+    updateRuleChainPreview();
+    updateRuleLivePreview();
+    $('rule-drawer').classList.add('show'); $('rule-drawer-mask').classList.add('show');
+    pushDialog($('rule-drawer-mask'), $('rule-drawer'), $('rule-name'));
+  }
+  function closeRuleDrawer() {
+    if (!$('rule-drawer').classList.contains('show')) return;
+    $('rule-drawer').classList.remove('show'); $('rule-drawer-mask').classList.remove('show');
+    popDialog($('rule-drawer-mask'));
+    state.rules.editingId = '';
+  }
+  function validateRuleForm() {
+    var ok = true, first = null;
+    function bad(errId, msg, inputId) {
+      ruleFieldErr(errId, msg); ok = false;
+      if (!first && inputId) first = $(inputId);
+    }
+    ['rule-name-err', 'rule-priority-err', 'rule-range-err', 'rule-assignee-err'].forEach(function (id) { ruleFieldErr(id, ''); });
+    if (!billVal('rule-name')) bad('rule-name-err', '请填写规则名称', 'rule-name');
+    var priRaw = billVal('rule-priority');
+    var pri = priRaw === '' ? 0 : Number(priRaw);
+    if (!/^-?\d+$/.test(priRaw === '' ? '0' : priRaw) || pri < -9999 || pri > 9999) {
+      bad('rule-priority-err', '优先级必须为 -9999 ~ 9999 的整数', 'rule-priority');
+    } else if (!state.rules.editingId && pri === -999) {
+      bad('rule-priority-err', '-999 为兜底规则保留值，不可新建', 'rule-priority');
+    }
+    var minRaw = billVal('rule-min'), maxRaw = billVal('rule-max');
+    var min = minRaw === '' ? null : Number(minRaw), max = maxRaw === '' ? null : Number(maxRaw);
+    if ((minRaw !== '' && (!isFinite(min) || min < 0)) || (maxRaw !== '' && (!isFinite(max) || max < 0))) {
+      bad('rule-range-err', '金额必须为非负数字，留空表示不限', 'rule-min');
+    } else if (min != null && max != null && min > max) {
+      bad('rule-range-err', '最小金额不能大于最大金额', 'rule-max');
+    }
+    ['rule-manager', 'rule-finance', 'rule-cashier'].forEach(function (id) {
+      if (RULE_ROLES.indexOf(billVal(id)) < 0) bad('rule-assignee-err', '三级审批人必须填写角色名 manager / finance / cashier / admin', 'rule-manager');
+    });
+    if (!ok) {
+      toast('请先修正规则表单中的错误', true);
+      if (first) first.focus();
+    }
+    return ok;
+  }
+  function rulePayloadFromForm() {
+    return {
+      rule_name: billVal('rule-name'),
+      priority: billVal('rule-priority') === '' ? 0 : Number(billVal('rule-priority')),
+      enabled: $('rule-enabled').getAttribute('aria-checked') === 'true' ? 1 : 0,
+      category: billVal('rule-category'),
+      department: billVal('rule-department'),
+      min_amount: billVal('rule-min') === '' ? null : Number(billVal('rule-min')),
+      max_amount: billVal('rule-max') === '' ? null : Number(billVal('rule-max')),
+      manager_assignee: billVal('rule-manager'),
+      finance_assignee: billVal('rule-finance'),
+      cashier_assignee: billVal('rule-cashier')
+    };
+  }
+  async function saveRule() {
+    if (!validateRuleForm()) return;
+    var payload = rulePayloadFromForm(), editId = state.rules.editingId;
+    var btn = $('rule-save');
+    btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+    try {
+      var path = editId ? ('/api/approval/rules/' + encodeURIComponent(editId) + '/update') : '/api/approval/rules';
+      var data = await gatewayPost(path, payload);
+      log('审批规则', editId ? 'POST rules/update' : 'POST rules', '成功',
+        (data.rule_name || payload.rule_name) + ' · priority ' + payload.priority);
+      toast(editId ? '审批规则已更新' : '审批规则已新增');
+      closeRuleDrawer();
+      await loadApprovalRules();
+      $('rules-live').textContent = editId ? '审批规则已更新，仅对新增送审生效' : '已新增审批规则，仅对新增送审生效';
+    } catch (e) {
+      log('审批规则', editId ? 'POST rules/update' : 'POST rules', '失败', reasonOf(e));
+      toast('保存失败：' + reasonOf(e), true);
+      $('rules-live').textContent = '保存失败：' + reasonOf(e);
+    } finally { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+  }
+  async function toggleRule(ruleId) {
+    try {
+      var data = await gatewayPost('/api/approval/rules/' + encodeURIComponent(ruleId) + '/toggle', {});
+      log('审批规则', 'POST rules/toggle', '成功', '规则 #' + ruleId + ' → ' + (Number(data.enabled) === 1 ? '启用' : '停用'));
+      toast('规则 #' + ruleId + ' 已' + (Number(data.enabled) === 1 ? '启用' : '停用'));
+      await loadApprovalRules();
+    } catch (e) {
+      toast('启停失败：' + reasonOf(e), true);
+      log('审批规则', 'POST rules/toggle', '失败', reasonOf(e));
+    }
+  }
+  async function deleteRule(ruleId) {
+    if (!window.confirm('确认删除审批规则 #' + ruleId + '？该操作不可撤销，且仅影响后续新增送审。')) return;
+    try {
+      await gatewayPost('/api/approval/rules/' + encodeURIComponent(ruleId) + '/delete', {});
+      log('审批规则', 'POST rules/delete', '成功', '规则 #' + ruleId);
+      toast('规则 #' + ruleId + ' 已删除');
+      await loadApprovalRules();
+    } catch (e) {
+      toast('删除失败：' + reasonOf(e), true);
+      log('审批规则', 'POST rules/delete', '失败', reasonOf(e));
+    }
+  }
+  function runRuleSimulation() {
+    var cat = billVal('sim-category'), dept = billVal('sim-department'), amtRaw = billVal('sim-amount');
+    var amount = amtRaw === '' ? null : Number(amtRaw);
+    if (amtRaw !== '' && (!isFinite(amount) || amount < 0)) {
+      $('sim-result').className = 'notice warn';
+      $('sim-result').textContent = '请输入非负数字金额，或留空表示不限制金额。';
+      return;
+    }
+    var hit = findMatchingRule(state.rules.items, cat, dept, amount);
+    if (!hit) {
+      $('sim-result').className = 'notice warn';
+      $('sim-result').textContent = '没有命中的启用规则，送审将回退到默认兜底或失败，请检查规则配置。';
+      return;
+    }
+    $('sim-result').className = 'notice' + (ruleIsFallback(hit) ? ' warn' : '');
+    $('sim-result').innerHTML = '命中 <b>' + esc(hit.rule_name) + '</b>（优先级 ' + esc(hit.priority) +
+      (ruleIsFallback(hit) ? ' · 兜底规则' : '') + '）· 条件 ' + esc(CATEGORY[hit.category] || hit.category || '全部类别') +
+      ' / ' + esc(hit.department || '全部部门') + ' · ' + esc(ruleAmountText(hit)) + ' · 指派链路：' +
+      '<span class="flow-chain"><span class="flow-node human"><b>① ' + esc(hit.manager_assignee) + '</b></span>' +
+      '<span class="flow-arrow">→</span><span class="flow-node human"><b>② ' + esc(hit.finance_assignee) + '</b></span>' +
+      '<span class="flow-arrow">→</span><span class="flow-node human"><b>③ ' + esc(hit.cashier_assignee) + '</b></span></span>';
   }
 
   /* ---------------------- 业务单据：列表 / 表单 / 详情 三态切换 ---------------------- */
@@ -2649,7 +3307,8 @@ body.auth-locked .login-shell{display:flex}
     }
     if (status === 'pending') {
       return '<div class="bill-audit-hint">单据已保存，尚未送审，因此暂无 AI 初审结论。</div>' +
-        '<div class="bill-audit-actions"><button type="button" class="btn sm" data-bill-detail-retry>刷新</button></div>';
+        '<div class="bill-audit-actions"><button type="button" class="btn sm primary" data-bill-resend="' + esc(b.bill_id || '') + '">重新送审</button>' +
+        '<button type="button" class="btn sm" data-bill-detail-retry>刷新</button></div>';
     }
     if (status === 'pass' || status === 'rejected') {
       return '<div class="bill-audit-hint">单据已有审核状态' +
@@ -2657,6 +3316,14 @@ body.auth-locked .login-shell{display:flex}
         '，但未关联到 AI 审核明细（归档未匹配）。可前往「审核历史」按单据号核对。</div>';
     }
     return '<div class="bill-audit-hint">该单据暂无 AI 审核记录。</div>';
+  }
+  /* AI 日期三元溯源：票面权威日期(invoice_bill.issue_date) / AI 抽取日期 / 审核基准日期(business_today) */
+  function dateTripleHtml(authoritative, extracted, basis, style) {
+    function d(v) { return esc(String(v == null || v === '' ? '—' : v).slice(0, 10)); }
+    return '<div class="bill-audit-meta mono"' + (style ? ' style="' + style + '"' : '') +
+      '><span>票面权威日期 ' + d(authoritative) + '</span>' +
+      '<span>AI 抽取日期 ' + d(extracted) + '</span>' +
+      '<span>审核基准日期 ' + d(basis) + '</span></div>';
   }
   /* 两路独立结果汇总渲染：区块 A 蓝系 AI 初审结论 / 区块 B 紫系人工审批记录 */
   function renderBillAudit(b, billId, histState, stepsState) {
@@ -2689,6 +3356,8 @@ body.auth-locked .login-shell{display:flex}
         '<span>实例 ' + esc(it.instance_id || '—') + '</span>' +
         '<span>结果 ' + esc(it.result_id || '—') + '</span>' +
         '<span>' + (isRuntime ? '流程启动时间' : '审核时间') + ' ' + esc(histDate(it.created_at)) + '</span></div>' +
+        dateTripleHtml(b.issue_date, it.issue_date || it.invoice_issue_date,
+          it.business_today || (it.evidence && it.evidence.today), 'margin:0 0 8px') +
         '<p class="bill-audit-summary">' + (it.summary ? esc(it.summary) : '暂无审核摘要') + '</p>' +
         '<div class="bill-audit-counts">检查项 ' + histCountText(it.check_count) +
         ' · 拦截 ' + histCountText(it.blocked_count) + ' · 告警 ' + histCountText(it.warned_count) + '</div>' +
@@ -2733,7 +3402,7 @@ body.auth-locked .login-shell{display:flex}
     if (info) info.innerHTML =
       kv('单据 ID', b.bill_id, true) + kv('发票代码', b.invoice_code, true) +
       kv('发票号码', b.invoice_number, true) + kv('开票日期', b.issue_date) +
-      kv('费用类别', CATEGORY[b.category] || b.category) + kv('销售方', b.seller) +
+      kv('费用类别', CATEGORY[b.category] || b.category) + kv('申请部门', b.department || '—（全部部门）') + kv('销售方', b.seller) +
       kv('销售方税号', b.seller_tax_id, true) + kv('购买方', b.buyer) +
       kv('购买方税号', b.buyer_tax_id, true) + kv('金额（不含税）', money(b.amount)) +
       kv('税额', money(b.tax)) + kv('价税合计', money(b.total)) +
@@ -2780,6 +3449,7 @@ body.auth-locked .login-shell{display:flex}
   /* bpmn-js 真设计器：画布、属性面板、XML 导入导出 */
   var bpmnModeler = null;
   /* ===== 一键模板：内置 BPMN XML（由 tools/gen_flow_templates.py 生成） ===== */
+  /* ===== MARK_START: FLOW_TEMPLATES (由 tools/gen_flow_templates.py 生成) ===== */
   var FLOW_TEMPLATES = {
     tiered: `<?xml version="1.0" encoding="UTF-8"?>
 <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
@@ -2789,92 +3459,104 @@ body.auth-locked .login-shell{display:flex}
              xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
              xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
              targetNamespace="http://example.com/invoice-audit">
-  <process id="expenseApproval" name="AI 报销审批流（分级路由）" isExecutable="true">
+  <process id="expenseApproval" name="AI 报销审批流（AI 初审 + 三级人工审批）" isExecutable="true">
     <startEvent id="start" name="开始"/>
     <sequenceFlow id="flowStart" sourceRef="start" targetRef="aiReview"/>
     <serviceTask id="aiReview" name="AI 自动审核" activiti:class="com.example.audit.delegate.AiReviewDelegate"/>
-    <sequenceFlow id="flowAiToGateway" sourceRef="aiReview" targetRef="auditGateway"/>
-    <exclusiveGateway id="auditGateway" name="审核结论分支" default="flowAuditFallback"/>
-    <sequenceFlow id="flowAuditPass" sourceRef="auditGateway" targetRef="recordPass" name="AI通过"><conditionExpression xsi:type="tFormalExpression">\${auditVerdict == 'pass'}</conditionExpression></sequenceFlow>
-    <sequenceFlow id="flowAuditReview" sourceRef="auditGateway" targetRef="manualReview" name="转人工"><conditionExpression xsi:type="tFormalExpression">\${auditVerdict == 'review'}</conditionExpression></sequenceFlow>
-    <sequenceFlow id="flowAuditReject" sourceRef="auditGateway" targetRef="recordReject" name="AI驳回"><conditionExpression xsi:type="tFormalExpression">\${auditVerdict == 'reject'}</conditionExpression></sequenceFlow>
-    <sequenceFlow id="flowAuditFallback" sourceRef="auditGateway" targetRef="manualReview" name="兜底转人工"/>
-    <userTask id="manualReview" name="人工终审" activiti:assignee="reviewer"/>
-    <sequenceFlow id="flowManualToGateway" sourceRef="manualReview" targetRef="humanGateway"/>
-    <exclusiveGateway id="humanGateway" name="人工结论分支" default="flowHumanReject"/>
-    <sequenceFlow id="flowHumanApprove" sourceRef="humanGateway" targetRef="recordPass" name="人工通过"><conditionExpression xsi:type="tFormalExpression">\${decision == 'approve'}</conditionExpression></sequenceFlow>
-    <sequenceFlow id="flowHumanReject" sourceRef="humanGateway" targetRef="recordReject" name="人工驳回"/>
-    <serviceTask id="recordPass" name="记录结果-通过" activiti:class="com.example.audit.delegate.RecordResultDelegate"/>
+    <sequenceFlow id="flowAiToManager" sourceRef="aiReview" targetRef="managerReview"/>
+    <userTask id="managerReview" name="部门经理审批" activiti:assignee="\${managerAssignee}"/>
+    <sequenceFlow id="flowManagerToGateway" sourceRef="managerReview" targetRef="managerGateway"/>
+    <exclusiveGateway id="managerGateway" name="经理结论分支" default="flowManagerReject"/>
+    <sequenceFlow id="flowManagerApprove" sourceRef="managerGateway" targetRef="financeReview" name="通过"><conditionExpression xsi:type="tFormalExpression">\${decision == 'approve'}</conditionExpression></sequenceFlow>
+    <sequenceFlow id="flowManagerReject" sourceRef="managerGateway" targetRef="recordReject" name="驳回"/>
+    <userTask id="financeReview" name="财务审批" activiti:assignee="\${financeAssignee}"/>
+    <sequenceFlow id="flowFinanceToGateway" sourceRef="financeReview" targetRef="financeGateway"/>
+    <exclusiveGateway id="financeGateway" name="财务结论分支" default="flowFinanceReject"/>
+    <sequenceFlow id="flowFinanceApprove" sourceRef="financeGateway" targetRef="cashierReview" name="通过"><conditionExpression xsi:type="tFormalExpression">\${decision == 'approve'}</conditionExpression></sequenceFlow>
+    <sequenceFlow id="flowFinanceReject" sourceRef="financeGateway" targetRef="recordReject" name="驳回"/>
+    <userTask id="cashierReview" name="出纳审批" activiti:assignee="\${cashierAssignee}"/>
+    <sequenceFlow id="flowCashierToGateway" sourceRef="cashierReview" targetRef="cashierGateway"/>
+    <exclusiveGateway id="cashierGateway" name="出纳结论分支" default="flowCashierReject"/>
+    <sequenceFlow id="flowCashierApprove" sourceRef="cashierGateway" targetRef="recordPass" name="通过"><conditionExpression xsi:type="tFormalExpression">\${decision == 'approve'}</conditionExpression></sequenceFlow>
+    <sequenceFlow id="flowCashierReject" sourceRef="cashierGateway" targetRef="recordReject" name="驳回"/>
+    <serviceTask id="recordPass" name="记录通过" activiti:class="com.example.audit.delegate.RecordResultDelegate"/>
     <sequenceFlow id="flowPassEnd" sourceRef="recordPass" targetRef="endApproved"/>
-    <serviceTask id="recordReject" name="记录结果-驳回" activiti:class="com.example.audit.delegate.RecordResultDelegate"/>
+    <serviceTask id="recordReject" name="记录驳回" activiti:class="com.example.audit.delegate.RecordResultDelegate"/>
     <sequenceFlow id="flowRejectEnd" sourceRef="recordReject" targetRef="endRejected"/>
     <endEvent id="endApproved" name="通过结束"/>
     <endEvent id="endRejected" name="驳回结束"/>
 </process>
   <bpmndi:BPMNDiagram id="BPMNDiagram_expenseApproval">
     <bpmndi:BPMNPlane bpmnElement="expenseApproval" id="BPMNPlane_expenseApproval">
-    <bpmndi:BPMNShape id="shape_start" bpmnElement="start"><dc:Bounds x="60" y="180" width="36" height="36"/></bpmndi:BPMNShape>
-    <bpmndi:BPMNShape id="shape_aiReview" bpmnElement="aiReview"><dc:Bounds x="150" y="166" width="110" height="64"/></bpmndi:BPMNShape>
-    <bpmndi:BPMNShape id="shape_auditGateway" bpmnElement="auditGateway" isMarkerVisible="true"><dc:Bounds x="320" y="173" width="50" height="50"/></bpmndi:BPMNShape>
-    <bpmndi:BPMNShape id="shape_manualReview" bpmnElement="manualReview"><dc:Bounds x="430" y="166" width="110" height="64"/></bpmndi:BPMNShape>
-    <bpmndi:BPMNShape id="shape_humanGateway" bpmnElement="humanGateway" isMarkerVisible="true"><dc:Bounds x="590" y="173" width="50" height="50"/></bpmndi:BPMNShape>
-    <bpmndi:BPMNShape id="shape_recordPass" bpmnElement="recordPass"><dc:Bounds x="700" y="80" width="110" height="64"/></bpmndi:BPMNShape>
-    <bpmndi:BPMNShape id="shape_recordReject" bpmnElement="recordReject"><dc:Bounds x="700" y="290" width="110" height="64"/></bpmndi:BPMNShape>
-    <bpmndi:BPMNShape id="shape_endApproved" bpmnElement="endApproved"><dc:Bounds x="870" y="92" width="36" height="36"/></bpmndi:BPMNShape>
-    <bpmndi:BPMNShape id="shape_endRejected" bpmnElement="endRejected"><dc:Bounds x="870" y="304" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_start" bpmnElement="start"><dc:Bounds x="60" y="250" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_aiReview" bpmnElement="aiReview"><dc:Bounds x="150" y="236" width="110" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_managerReview" bpmnElement="managerReview"><dc:Bounds x="320" y="180" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_managerGateway" bpmnElement="managerGateway" isMarkerVisible="true"><dc:Bounds x="575" y="187" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_financeReview" bpmnElement="financeReview"><dc:Bounds x="680" y="180" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_financeGateway" bpmnElement="financeGateway" isMarkerVisible="true"><dc:Bounds x="855" y="187" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_cashierReview" bpmnElement="cashierReview"><dc:Bounds x="960" y="180" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_cashierGateway" bpmnElement="cashierGateway" isMarkerVisible="true"><dc:Bounds x="1135" y="187" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_recordPass" bpmnElement="recordPass"><dc:Bounds x="1240" y="90" width="110" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_recordReject" bpmnElement="recordReject"><dc:Bounds x="1240" y="300" width="110" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_endApproved" bpmnElement="endApproved"><dc:Bounds x="1410" y="104" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_endRejected" bpmnElement="endRejected"><dc:Bounds x="1410" y="314" width="36" height="36"/></bpmndi:BPMNShape>
     <bpmndi:BPMNEdge id="edge_flowStart" bpmnElement="flowStart">
-      <di:waypoint x="96" y="198"/>
-      <di:waypoint x="150" y="198"/>
+      <di:waypoint x="96" y="268"/>
+      <di:waypoint x="150" y="268"/>
     </bpmndi:BPMNEdge>
-    <bpmndi:BPMNEdge id="edge_flowAiToGateway" bpmnElement="flowAiToGateway">
-      <di:waypoint x="260" y="198"/>
-      <di:waypoint x="320" y="198"/>
+    <bpmndi:BPMNEdge id="edge_flowAiToManager" bpmnElement="flowAiToManager">
+      <di:waypoint x="260" y="268"/>
+      <di:waypoint x="320" y="212"/>
     </bpmndi:BPMNEdge>
-    <bpmndi:BPMNEdge id="edge_flowAuditPass" bpmnElement="flowAuditPass">
-      <di:waypoint x="370" y="173"/>
-      <di:waypoint x="390" y="173"/>
-      <di:waypoint x="390" y="112"/>
-      <di:waypoint x="700" y="112"/>
+    <bpmndi:BPMNEdge id="edge_flowManagerToGateway" bpmnElement="flowManagerToGateway">
+      <di:waypoint x="440" y="212"/>
+      <di:waypoint x="575" y="212"/>
     </bpmndi:BPMNEdge>
-    <bpmndi:BPMNEdge id="edge_flowAuditReview" bpmnElement="flowAuditReview">
-      <di:waypoint x="370" y="198"/>
-      <di:waypoint x="430" y="198"/>
+    <bpmndi:BPMNEdge id="edge_flowManagerApprove" bpmnElement="flowManagerApprove">
+      <di:waypoint x="625" y="212"/>
+      <di:waypoint x="680" y="212"/>
     </bpmndi:BPMNEdge>
-    <bpmndi:BPMNEdge id="edge_flowAuditReject" bpmnElement="flowAuditReject">
-      <di:waypoint x="370" y="223"/>
-      <di:waypoint x="390" y="223"/>
-      <di:waypoint x="390" y="322"/>
-      <di:waypoint x="700" y="322"/>
+    <bpmndi:BPMNEdge id="edge_flowManagerReject" bpmnElement="flowManagerReject">
+      <di:waypoint x="600" y="237"/>
+      <di:waypoint x="600" y="332"/>
+      <di:waypoint x="1240" y="332"/>
     </bpmndi:BPMNEdge>
-    <bpmndi:BPMNEdge id="edge_flowAuditFallback" bpmnElement="flowAuditFallback">
-      <di:waypoint x="345" y="223"/>
-      <di:waypoint x="345" y="252"/>
-      <di:waypoint x="485" y="252"/>
-      <di:waypoint x="485" y="230"/>
+    <bpmndi:BPMNEdge id="edge_flowFinanceToGateway" bpmnElement="flowFinanceToGateway">
+      <di:waypoint x="800" y="212"/>
+      <di:waypoint x="855" y="212"/>
     </bpmndi:BPMNEdge>
-    <bpmndi:BPMNEdge id="edge_flowManualToGateway" bpmnElement="flowManualToGateway">
-      <di:waypoint x="540" y="198"/>
-      <di:waypoint x="590" y="198"/>
+    <bpmndi:BPMNEdge id="edge_flowFinanceApprove" bpmnElement="flowFinanceApprove">
+      <di:waypoint x="905" y="212"/>
+      <di:waypoint x="960" y="212"/>
     </bpmndi:BPMNEdge>
-    <bpmndi:BPMNEdge id="edge_flowHumanApprove" bpmnElement="flowHumanApprove">
-      <di:waypoint x="640" y="173"/>
-      <di:waypoint x="660" y="173"/>
-      <di:waypoint x="660" y="112"/>
-      <di:waypoint x="700" y="112"/>
+    <bpmndi:BPMNEdge id="edge_flowFinanceReject" bpmnElement="flowFinanceReject">
+      <di:waypoint x="880" y="237"/>
+      <di:waypoint x="880" y="332"/>
+      <di:waypoint x="1240" y="332"/>
     </bpmndi:BPMNEdge>
-    <bpmndi:BPMNEdge id="edge_flowHumanReject" bpmnElement="flowHumanReject">
-      <di:waypoint x="640" y="223"/>
-      <di:waypoint x="660" y="223"/>
-      <di:waypoint x="660" y="322"/>
-      <di:waypoint x="700" y="322"/>
+    <bpmndi:BPMNEdge id="edge_flowCashierToGateway" bpmnElement="flowCashierToGateway">
+      <di:waypoint x="1080" y="212"/>
+      <di:waypoint x="1135" y="212"/>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="edge_flowCashierApprove" bpmnElement="flowCashierApprove">
+      <di:waypoint x="1185" y="212"/>
+      <di:waypoint x="1210" y="212"/>
+      <di:waypoint x="1210" y="122"/>
+      <di:waypoint x="1240" y="122"/>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="edge_flowCashierReject" bpmnElement="flowCashierReject">
+      <di:waypoint x="1185" y="212"/>
+      <di:waypoint x="1210" y="212"/>
+      <di:waypoint x="1210" y="332"/>
+      <di:waypoint x="1240" y="332"/>
     </bpmndi:BPMNEdge>
     <bpmndi:BPMNEdge id="edge_flowPassEnd" bpmnElement="flowPassEnd">
-      <di:waypoint x="810" y="112"/>
-      <di:waypoint x="870" y="110"/>
+      <di:waypoint x="1350" y="122"/>
+      <di:waypoint x="1410" y="122"/>
     </bpmndi:BPMNEdge>
     <bpmndi:BPMNEdge id="edge_flowRejectEnd" bpmnElement="flowRejectEnd">
-      <di:waypoint x="810" y="322"/>
-      <di:waypoint x="870" y="322"/>
+      <di:waypoint x="1350" y="332"/>
+      <di:waypoint x="1410" y="332"/>
     </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
@@ -2888,115 +3570,126 @@ body.auth-locked .login-shell{display:flex}
              xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
              xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
              targetNamespace="http://example.com/invoice-audit">
-  <process id="expenseApproval" name="AI 报销审批流（风险分层）" isExecutable="true">
+  <process id="expenseApproval" name="AI 报销审批流（三级风险分层）" isExecutable="true">
     <startEvent id="start" name="开始"/>
     <sequenceFlow id="flowStart" sourceRef="start" targetRef="aiReview"/>
     <serviceTask id="aiReview" name="AI 自动审核" activiti:class="com.example.audit.delegate.AiReviewDelegate"/>
-    <sequenceFlow id="flowAiToGateway" sourceRef="aiReview" targetRef="auditGateway"/>
-    <exclusiveGateway id="auditGateway" name="审核结论分支" default="flowAuditFallback"/>
-    <sequenceFlow id="flowAuditReview" sourceRef="auditGateway" targetRef="manualReview" name="转人工"><conditionExpression xsi:type="tFormalExpression">\${auditVerdict == 'review'}</conditionExpression></sequenceFlow>
-    <sequenceFlow id="flowAuditReject" sourceRef="auditGateway" targetRef="recordReject" name="AI驳回"><conditionExpression xsi:type="tFormalExpression">\${auditVerdict == 'reject'}</conditionExpression></sequenceFlow>
-    <sequenceFlow id="flowAuditPass" sourceRef="auditGateway" targetRef="amountGateway" name="AI通过"><conditionExpression xsi:type="tFormalExpression">\${auditVerdict == 'pass'}</conditionExpression></sequenceFlow>
-    <sequenceFlow id="flowAuditFallback" sourceRef="auditGateway" targetRef="manualReview" name="兜底转人工"/>
-    <exclusiveGateway id="amountGateway" name="金额分层" default="flowAmountManual"/>
-    <sequenceFlow id="flowAmountAuto" sourceRef="amountGateway" targetRef="recordPass" name="小额自动通过"><conditionExpression xsi:type="tFormalExpression">\${amount &lt; 500}</conditionExpression></sequenceFlow>
-    <sequenceFlow id="flowAmountManual" sourceRef="amountGateway" targetRef="manualReview" name="大额转人工"/>
-    <userTask id="manualReview" name="人工终审" activiti:assignee="reviewer"/>
-    <sequenceFlow id="flowManualToGateway" sourceRef="manualReview" targetRef="humanGateway"/>
-    <exclusiveGateway id="humanGateway" name="人工结论分支" default="flowHumanReject"/>
-    <sequenceFlow id="flowHumanApprove" sourceRef="humanGateway" targetRef="recordPass" name="人工通过"><conditionExpression xsi:type="tFormalExpression">\${decision == 'approve'}</conditionExpression></sequenceFlow>
-    <sequenceFlow id="flowHumanReject" sourceRef="humanGateway" targetRef="recordReject" name="人工驳回"/>
-    <serviceTask id="recordPass" name="记录结果-通过" activiti:class="com.example.audit.delegate.RecordResultDelegate"/>
+    <sequenceFlow id="flowAiToAmountGateway" sourceRef="aiReview" targetRef="amountGateway"/>
+    <exclusiveGateway id="amountGateway" name="风险分层标注" default="flowAmountStandard"/>
+    <sequenceFlow id="flowAmountSmall" sourceRef="amountGateway" targetRef="managerReview" name="小额三级"><conditionExpression xsi:type="tFormalExpression">\${amount &lt; 500}</conditionExpression></sequenceFlow>
+    <sequenceFlow id="flowAmountStandard" sourceRef="amountGateway" targetRef="managerReview" name="常规三级"/>
+    <userTask id="managerReview" name="部门经理审批" activiti:assignee="\${managerAssignee}"/>
+    <sequenceFlow id="flowManagerToGateway" sourceRef="managerReview" targetRef="managerGateway"/>
+    <exclusiveGateway id="managerGateway" name="经理结论分支" default="flowManagerReject"/>
+    <sequenceFlow id="flowManagerApprove" sourceRef="managerGateway" targetRef="financeReview" name="通过"><conditionExpression xsi:type="tFormalExpression">\${decision == 'approve'}</conditionExpression></sequenceFlow>
+    <sequenceFlow id="flowManagerReject" sourceRef="managerGateway" targetRef="recordReject" name="驳回"/>
+    <userTask id="financeReview" name="财务审批" activiti:assignee="\${financeAssignee}"/>
+    <sequenceFlow id="flowFinanceToGateway" sourceRef="financeReview" targetRef="financeGateway"/>
+    <exclusiveGateway id="financeGateway" name="财务结论分支" default="flowFinanceReject"/>
+    <sequenceFlow id="flowFinanceApprove" sourceRef="financeGateway" targetRef="cashierReview" name="通过"><conditionExpression xsi:type="tFormalExpression">\${decision == 'approve'}</conditionExpression></sequenceFlow>
+    <sequenceFlow id="flowFinanceReject" sourceRef="financeGateway" targetRef="recordReject" name="驳回"/>
+    <userTask id="cashierReview" name="出纳审批" activiti:assignee="\${cashierAssignee}"/>
+    <sequenceFlow id="flowCashierToGateway" sourceRef="cashierReview" targetRef="cashierGateway"/>
+    <exclusiveGateway id="cashierGateway" name="出纳结论分支" default="flowCashierReject"/>
+    <sequenceFlow id="flowCashierApprove" sourceRef="cashierGateway" targetRef="recordPass" name="通过"><conditionExpression xsi:type="tFormalExpression">\${decision == 'approve'}</conditionExpression></sequenceFlow>
+    <sequenceFlow id="flowCashierReject" sourceRef="cashierGateway" targetRef="recordReject" name="驳回"/>
+    <serviceTask id="recordPass" name="记录通过" activiti:class="com.example.audit.delegate.RecordResultDelegate"/>
     <sequenceFlow id="flowPassEnd" sourceRef="recordPass" targetRef="endApproved"/>
-    <serviceTask id="recordReject" name="记录结果-驳回" activiti:class="com.example.audit.delegate.RecordResultDelegate"/>
+    <serviceTask id="recordReject" name="记录驳回" activiti:class="com.example.audit.delegate.RecordResultDelegate"/>
     <sequenceFlow id="flowRejectEnd" sourceRef="recordReject" targetRef="endRejected"/>
     <endEvent id="endApproved" name="通过结束"/>
     <endEvent id="endRejected" name="驳回结束"/>
 </process>
   <bpmndi:BPMNDiagram id="BPMNDiagram_expenseApproval">
     <bpmndi:BPMNPlane bpmnElement="expenseApproval" id="BPMNPlane_expenseApproval">
-    <bpmndi:BPMNShape id="shape_start" bpmnElement="start"><dc:Bounds x="40" y="190" width="36" height="36"/></bpmndi:BPMNShape>
-    <bpmndi:BPMNShape id="shape_aiReview" bpmnElement="aiReview"><dc:Bounds x="110" y="176" width="110" height="64"/></bpmndi:BPMNShape>
-    <bpmndi:BPMNShape id="shape_auditGateway" bpmnElement="auditGateway" isMarkerVisible="true"><dc:Bounds x="270" y="183" width="50" height="50"/></bpmndi:BPMNShape>
-    <bpmndi:BPMNShape id="shape_amountGateway" bpmnElement="amountGateway" isMarkerVisible="true"><dc:Bounds x="380" y="183" width="50" height="50"/></bpmndi:BPMNShape>
-    <bpmndi:BPMNShape id="shape_manualReview" bpmnElement="manualReview"><dc:Bounds x="490" y="176" width="110" height="64"/></bpmndi:BPMNShape>
-    <bpmndi:BPMNShape id="shape_humanGateway" bpmnElement="humanGateway" isMarkerVisible="true"><dc:Bounds x="650" y="183" width="50" height="50"/></bpmndi:BPMNShape>
-    <bpmndi:BPMNShape id="shape_recordPass" bpmnElement="recordPass"><dc:Bounds x="760" y="90" width="110" height="64"/></bpmndi:BPMNShape>
-    <bpmndi:BPMNShape id="shape_recordReject" bpmnElement="recordReject"><dc:Bounds x="760" y="300" width="110" height="64"/></bpmndi:BPMNShape>
-    <bpmndi:BPMNShape id="shape_endApproved" bpmnElement="endApproved"><dc:Bounds x="930" y="102" width="36" height="36"/></bpmndi:BPMNShape>
-    <bpmndi:BPMNShape id="shape_endRejected" bpmnElement="endRejected"><dc:Bounds x="930" y="312" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_start" bpmnElement="start"><dc:Bounds x="40" y="250" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_aiReview" bpmnElement="aiReview"><dc:Bounds x="130" y="236" width="110" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_amountGateway" bpmnElement="amountGateway" isMarkerVisible="true"><dc:Bounds x="300" y="243" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_managerReview" bpmnElement="managerReview"><dc:Bounds x="420" y="180" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_managerGateway" bpmnElement="managerGateway" isMarkerVisible="true"><dc:Bounds x="595" y="187" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_financeReview" bpmnElement="financeReview"><dc:Bounds x="700" y="180" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_financeGateway" bpmnElement="financeGateway" isMarkerVisible="true"><dc:Bounds x="875" y="187" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_cashierReview" bpmnElement="cashierReview"><dc:Bounds x="980" y="180" width="120" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_cashierGateway" bpmnElement="cashierGateway" isMarkerVisible="true"><dc:Bounds x="1155" y="187" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_recordPass" bpmnElement="recordPass"><dc:Bounds x="1260" y="90" width="110" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_recordReject" bpmnElement="recordReject"><dc:Bounds x="1260" y="300" width="110" height="64"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_endApproved" bpmnElement="endApproved"><dc:Bounds x="1430" y="104" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="shape_endRejected" bpmnElement="endRejected"><dc:Bounds x="1430" y="314" width="36" height="36"/></bpmndi:BPMNShape>
     <bpmndi:BPMNEdge id="edge_flowStart" bpmnElement="flowStart">
-      <di:waypoint x="76" y="208"/>
-      <di:waypoint x="110" y="208"/>
+      <di:waypoint x="76" y="268"/>
+      <di:waypoint x="130" y="268"/>
     </bpmndi:BPMNEdge>
-    <bpmndi:BPMNEdge id="edge_flowAiToGateway" bpmnElement="flowAiToGateway">
-      <di:waypoint x="220" y="208"/>
-      <di:waypoint x="270" y="208"/>
+    <bpmndi:BPMNEdge id="edge_flowAiToAmountGateway" bpmnElement="flowAiToAmountGateway">
+      <di:waypoint x="240" y="268"/>
+      <di:waypoint x="300" y="268"/>
     </bpmndi:BPMNEdge>
-    <bpmndi:BPMNEdge id="edge_flowAuditReview" bpmnElement="flowAuditReview">
-      <di:waypoint x="320" y="208"/>
-      <di:waypoint x="345" y="208"/>
-      <di:waypoint x="345" y="260"/>
-      <di:waypoint x="545" y="260"/>
-      <di:waypoint x="545" y="240"/>
+    <bpmndi:BPMNEdge id="edge_flowAmountSmall" bpmnElement="flowAmountSmall">
+      <di:waypoint x="350" y="268"/>
+      <di:waypoint x="385" y="244"/>
+      <di:waypoint x="420" y="212"/>
     </bpmndi:BPMNEdge>
-    <bpmndi:BPMNEdge id="edge_flowAuditReject" bpmnElement="flowAuditReject">
-      <di:waypoint x="320" y="233"/>
-      <di:waypoint x="345" y="233"/>
-      <di:waypoint x="345" y="332"/>
-      <di:waypoint x="760" y="332"/>
+    <bpmndi:BPMNEdge id="edge_flowAmountStandard" bpmnElement="flowAmountStandard">
+      <di:waypoint x="325" y="293"/>
+      <di:waypoint x="325" y="340"/>
+      <di:waypoint x="480" y="340"/>
+      <di:waypoint x="480" y="212"/>
     </bpmndi:BPMNEdge>
-    <bpmndi:BPMNEdge id="edge_flowAuditPass" bpmnElement="flowAuditPass">
-      <di:waypoint x="320" y="183"/>
-      <di:waypoint x="380" y="183"/>
+    <bpmndi:BPMNEdge id="edge_flowManagerToGateway" bpmnElement="flowManagerToGateway">
+      <di:waypoint x="540" y="212"/>
+      <di:waypoint x="595" y="212"/>
     </bpmndi:BPMNEdge>
-    <bpmndi:BPMNEdge id="edge_flowAuditFallback" bpmnElement="flowAuditFallback">
-      <di:waypoint x="295" y="233"/>
-      <di:waypoint x="295" y="285"/>
-      <di:waypoint x="400" y="285"/>
-      <di:waypoint x="400" y="240"/>
-      <di:waypoint x="545" y="240"/>
+    <bpmndi:BPMNEdge id="edge_flowManagerApprove" bpmnElement="flowManagerApprove">
+      <di:waypoint x="645" y="212"/>
+      <di:waypoint x="700" y="212"/>
     </bpmndi:BPMNEdge>
-    <bpmndi:BPMNEdge id="edge_flowAmountAuto" bpmnElement="flowAmountAuto">
-      <di:waypoint x="430" y="183"/>
-      <di:waypoint x="455" y="183"/>
-      <di:waypoint x="455" y="122"/>
-      <di:waypoint x="760" y="122"/>
+    <bpmndi:BPMNEdge id="edge_flowManagerReject" bpmnElement="flowManagerReject">
+      <di:waypoint x="620" y="237"/>
+      <di:waypoint x="620" y="332"/>
+      <di:waypoint x="1260" y="332"/>
     </bpmndi:BPMNEdge>
-    <bpmndi:BPMNEdge id="edge_flowAmountManual" bpmnElement="flowAmountManual">
-      <di:waypoint x="405" y="233"/>
-      <di:waypoint x="405" y="260"/>
-      <di:waypoint x="545" y="260"/>
+    <bpmndi:BPMNEdge id="edge_flowFinanceToGateway" bpmnElement="flowFinanceToGateway">
+      <di:waypoint x="820" y="212"/>
+      <di:waypoint x="875" y="212"/>
     </bpmndi:BPMNEdge>
-    <bpmndi:BPMNEdge id="edge_flowManualToGateway" bpmnElement="flowManualToGateway">
-      <di:waypoint x="600" y="208"/>
-      <di:waypoint x="650" y="208"/>
+    <bpmndi:BPMNEdge id="edge_flowFinanceApprove" bpmnElement="flowFinanceApprove">
+      <di:waypoint x="925" y="212"/>
+      <di:waypoint x="980" y="212"/>
     </bpmndi:BPMNEdge>
-    <bpmndi:BPMNEdge id="edge_flowHumanApprove" bpmnElement="flowHumanApprove">
-      <di:waypoint x="700" y="183"/>
-      <di:waypoint x="725" y="183"/>
-      <di:waypoint x="725" y="122"/>
-      <di:waypoint x="760" y="122"/>
+    <bpmndi:BPMNEdge id="edge_flowFinanceReject" bpmnElement="flowFinanceReject">
+      <di:waypoint x="900" y="237"/>
+      <di:waypoint x="900" y="332"/>
+      <di:waypoint x="1260" y="332"/>
     </bpmndi:BPMNEdge>
-    <bpmndi:BPMNEdge id="edge_flowHumanReject" bpmnElement="flowHumanReject">
-      <di:waypoint x="700" y="233"/>
-      <di:waypoint x="725" y="233"/>
-      <di:waypoint x="725" y="332"/>
-      <di:waypoint x="760" y="332"/>
+    <bpmndi:BPMNEdge id="edge_flowCashierToGateway" bpmnElement="flowCashierToGateway">
+      <di:waypoint x="1100" y="212"/>
+      <di:waypoint x="1155" y="212"/>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="edge_flowCashierApprove" bpmnElement="flowCashierApprove">
+      <di:waypoint x="1205" y="212"/>
+      <di:waypoint x="1230" y="212"/>
+      <di:waypoint x="1230" y="122"/>
+      <di:waypoint x="1260" y="122"/>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="edge_flowCashierReject" bpmnElement="flowCashierReject">
+      <di:waypoint x="1205" y="212"/>
+      <di:waypoint x="1230" y="212"/>
+      <di:waypoint x="1230" y="332"/>
+      <di:waypoint x="1260" y="332"/>
     </bpmndi:BPMNEdge>
     <bpmndi:BPMNEdge id="edge_flowPassEnd" bpmnElement="flowPassEnd">
-      <di:waypoint x="870" y="122"/>
-      <di:waypoint x="930" y="120"/>
+      <di:waypoint x="1370" y="122"/>
+      <di:waypoint x="1430" y="122"/>
     </bpmndi:BPMNEdge>
     <bpmndi:BPMNEdge id="edge_flowRejectEnd" bpmnElement="flowRejectEnd">
-      <di:waypoint x="870" y="332"/>
-      <di:waypoint x="930" y="330"/>
+      <di:waypoint x="1370" y="332"/>
+      <di:waypoint x="1430" y="332"/>
     </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
 </definitions>
 `
   };
+  /* ===== MARK_END: FLOW_TEMPLATES ===== */
   /* ===== /一键模板 ===== */
   var selectedElement = null;
   var designerEventsBound = false;
@@ -3004,45 +3697,95 @@ body.auth-locked .login-shell{display:flex}
     start:      {t:'bpmn:StartEvent',      name:'开始'},
     aiReview:   {t:'bpmn:ServiceTask',     name:'AI 自动审核', cls:'com.example.audit.delegate.AiReviewDelegate'},
     condition:  {t:'bpmn:ExclusiveGateway',name:'条件分支'},
-    humanReview:{t:'bpmn:UserTask',        name:'人工审批', assignee:'${reviewer}'},
+    humanReview:{t:'bpmn:UserTask',        name:'人工审批', assignee:'${managerAssignee}'},
     record:     {t:'bpmn:ServiceTask',     name:'记录结果', cls:'com.example.audit.delegate.RecordResultDelegate'},
     end:        {t:'bpmn:EndEvent',        name:'结束'}
   };
   function defBase() { return gatewayBase(); }  /* 设计器接口走 8081 网关 */
   async function defGet(path) {
-    var res = await fetch(defBase() + path, {cache:'no-store'});
-    var body = await res.json();
-    if (!res.ok || body.code !== 200) throw new Error(body.msg || ('HTTP ' + res.status));
-    return body.data;
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 8000) : null;
+    var options = {cache: 'no-store', headers: authHeaders()};
+    if (controller) options.signal = controller.signal;
+    try {
+      var res = await fetch(defBase() + path, options);
+      if (res.status === 401) { handleUnauthorized(); throw new Error('登录已过期，请重新登录'); }
+      var body = await res.json();
+      if (!res.ok || body.code !== 200) throw new Error(body.msg || ('HTTP ' + res.status));
+      return body.data;
+    } finally { if (timer) clearTimeout(timer); }
   }
   async function defPost(path, payload) {
-    var res = await fetch(defBase() + path, {
-      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload || {})
-    });
-    var body = await res.json();
-    if (!res.ok || body.code !== 200) throw new Error(body.msg || ('HTTP ' + res.status));
-    return body.data;
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 8000) : null;
+    var headers = authHeaders();
+    headers['Content-Type'] = 'application/json';
+    var options = {method: 'POST', headers: headers, cache: 'no-store', body: JSON.stringify(payload || {})};
+    if (controller) options.signal = controller.signal;
+    try {
+      var res = await fetch(defBase() + path, options);
+      if (res.status === 401) { handleUnauthorized(); throw new Error('登录已过期，请重新登录'); }
+      var body = await res.json();
+      if (!res.ok || body.code !== 200) throw new Error(body.msg || ('HTTP ' + res.status));
+      return body.data;
+    } finally { if (timer) clearTimeout(timer); }
   }
 
+  var bpmnPropsTimer = null;
+  function setDesignerLoading(on) {
+    state.designer.loading = on;
+    $$('#bpmn-reload,[data-flow-tpl]').forEach(function (btn) {
+      btn.disabled = on;
+      if (on) btn.setAttribute('aria-busy', 'true'); else btn.removeAttribute('aria-busy');
+    });
+  }
+  function markCurrentTpl(label) {
+    $$('#tpl-list [data-flow-tpl]').forEach(function (btn) {
+      var cur = btn.getAttribute('data-tpl-label') === label;
+      if (cur) btn.setAttribute('aria-current', 'true'); else btn.removeAttribute('aria-current');
+      var tags = btn.querySelectorAll('.tag.info');
+      for (var i = 0; i < tags.length; i++) if (tags[i].textContent === '当前') tags[i].remove();
+      if (cur) {
+        var tag = document.createElement('span');
+        tag.className = 'tag info';
+        tag.textContent = '当前';
+        btn.appendChild(tag);
+      }
+    });
+  }
   function initBpmnModeler() {
+    if (state.designer.ready) return state.designer.ready;
     if (typeof window.BpmnModeler !== 'function') {
       $('designer-status').textContent = 'bpmn-js 未加载：请确认 vendor/bpmn 目录已部署';
-      return;
+      state.designer.ready = Promise.resolve(false);
+      return state.designer.ready;
     }
-    if (bpmnModeler) return;
-    bpmnModeler = new window.BpmnModeler({container: '#bpmn-canvas', keyboard: {bindTo: document}});
-    bpmnModeler.on('selection.changed', function (e) {
-      selectedElement = e.newSelection && e.newSelection[0] ? e.newSelection[0] : null;
-      renderBpmnProps();
+    if (bpmnModeler) return Promise.resolve(true);
+    state.designer.ready = new Promise(function (resolve) {
+      bpmnModeler = new window.BpmnModeler({container: '#bpmn-canvas', keyboard: {bindTo: document}});
+      bpmnModeler.on('selection.changed', function (e) {
+        selectedElement = e.newSelection && e.newSelection[0] ? e.newSelection[0] : null;
+        renderBpmnProps();
+      });
+      bpmnModeler.on('element.changed', function (e) {
+        if (!selectedElement || !e.element || e.element.id !== selectedElement.id) return;
+        clearTimeout(bpmnPropsTimer);
+        bpmnPropsTimer = setTimeout(function () { renderBpmnProps(); }, 100);
+      });
+      bpmnModeler.on('commandStack.changed', function () { state.designer.dirty = true; });
+      loadBpmnTemplate(null, false, '', true).then(resolve);
     });
-    bpmnModeler.on('element.changed', function (e) {
-      if (selectedElement && e.element && e.element.id === selectedElement.id) renderBpmnProps();
-    });
-    loadBpmnTemplate();
+    return state.designer.ready;
   }
 
-  async function loadBpmnTemplate(xmlOverride, manualReload, label) {
+  async function loadBpmnTemplate(xmlOverride, manualReload, label, force) {
     var st = $('designer-status');
+    /* force=true：初次加载或用户已在覆盖确认框中确认，跳过 dirty 拦截 */
+    if (!force && state.designer.dirty) return false;
+    if (state.designer.loading) return false;
+    setDesignerLoading(true);
+    if (st) st.textContent = '正在套用模板…';
+    var prevXml = '';
     try {
       var xml = xmlOverride;
       if (!xml) {
@@ -3050,20 +3793,34 @@ body.auth-locked .login-shell{display:flex}
         xml = data.bpmnXml;
       }
       if (!xml) throw new Error('模板 XML 为空');
+      try { prevXml = await exportBpmnXml(); } catch (e) {}
       await bpmnModeler.importXML(xml);
+      try { bpmnModeler.get('canvas').resized(); } catch (e) {}
       try { bpmnModeler.get('canvas').zoom('fit-viewport'); } catch (e) {}
       selectedElement = null;
       renderBpmnProps();
       renderBpmnSummary(xml);
+      var lint = await lintBpmnDiagram();
+      var lintText = lint.errors.length ? ('体检 ' + lint.errors.length + ' 项错误') :
+        (lint.warnings.length ? ('体检通过 · ' + lint.warnings.length + ' 项警告') : '体检通过');
       var head = label ? ('已套用模板：' + label) : (manualReload ? '模板已重新加载' : '模板已加载');
-      if (st) st.textContent = head + ' · 可编辑节点/连线，发布后生效';
-      if (label) toast('已套用「' + label + '」模板 · 画布已自动绘制');
+      state.designer.dirty = false;
+      state.designer.currentTpl = label || (xmlOverride ? '内置模板' : '服务端标准模板');
+      if (st) st.textContent = head + ' · ' + lintText + ' · 可编辑节点/连线，发布后生效';
+      markCurrentTpl(label || (xmlOverride ? '' : '服务端标准模板'));
+      if (label) toast('已套用「' + label + '」模板 · ' + lintText);
       else if (manualReload) toast('模板已重新加载 · 画布已还原为初始模板');
-      log('流程设计器', '加载 BPMN 模板' + (label ? '：' + label : ''), '成功', '带 DI 坐标 · ' + xml.length + ' 字符');
+      log('流程设计器', '加载 BPMN 模板' + (label ? '：' + label : ''), '成功',
+        '带 DI 坐标 · ' + xml.length + ' 字符 · ' + lintText);
+      return true;
     } catch (e) {
-      if (st) st.textContent = '模板加载失败：' + reasonOf(e);
-      toast('模板加载失败：' + reasonOf(e), true);
-    }
+      var reason = reasonOf(e);
+      if (prevXml) { try { await bpmnModeler.importXML(prevXml); } catch (e2) {} }
+      if (st) st.textContent = '模板加载失败：' + reason + '（原画布已保留，可重试）';
+      toast('模板加载失败：' + reason + '，原画布已保留，请重试', true);
+      log('流程设计器', '加载 BPMN 模板', '失败', reason + '（原画布已保留）');
+      return false;
+    } finally { setDesignerLoading(false); }
   }
 
   function renderBpmnSummary(xml) {
@@ -3085,7 +3842,7 @@ body.auth-locked .login-shell{display:flex}
       list.forEach(function (n) {
         var name = n.getAttribute('name') || '';
         var cls = n.getAttribute('class') || '';
-        parts.push('<div class="bpmn-row ' + t[2] + '"><span class="bpmn-ico"><svg class="ico"><use href="#i-flow"/></svg></span>' +
+        parts.push('<div class="bpmn-row ' + t[2] + '"><span class="bpmn-ico"><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg></span>' +
           '<div class="bpmn-body"><b>' + esc(name || t[1]) + '</b><code>' + esc(t[0]) + '</code>' +
           (cls ? '<p>' + esc(cls) + '</p>' : '') + '</div></div>');
       });
@@ -3119,7 +3876,7 @@ body.auth-locked .login-shell{display:flex}
     }
     if (isUser) {
       html += '<div class="field" style="margin-top:8px"><label>审批人 (assignee)</label>' +
-        '<input class="ctl mono" id="bp-assignee" value="' + esc(String(bo.assignee || '${reviewer}')) + '"></div>';
+        '<input class="ctl mono" id="bp-assignee" value="' + esc(String(bo.assignee || '${managerAssignee}')) + '"></div>';
     }
     if (isFlow) {
       var cond = bo.conditionExpression && bo.conditionExpression.body;
@@ -3248,6 +4005,38 @@ body.auth-locked .login-shell{display:flex}
             var hint = (v === 'human' || v === 'approve') ? '（转人工的正确值是 review）' : '';
             err("连线『" + (f.name || f.id || label(f.target)) + "』条件值 '" + v + "' 非法，只能是 pass/review/reject" + hint, f.name || f.id);
           }
+        });
+      });
+
+      /* 2b) 三级审批链硬性校验：禁止旧单级节点，三个 defKey 与 assignee 变量必须齐备 */
+      var userTasks = tag('userTask'), legacySingle = 'manual' + 'Review';
+      userTasks.forEach(function (ut) {
+        var uid = ut.getAttribute('id') || '';
+        var assignee = (ut.getAttribute('activiti:assignee') || '').trim();
+        if (uid === legacySingle || assignee === 'reviewer') {
+          err('检测到旧单级审批节点 ' + (uid || '?') + '，必须改为三级串行（managerReview/financeReview/cashierReview）', uid);
+        }
+      });
+      [['managerReview', '${managerAssignee}'], ['financeReview', '${financeAssignee}'], ['cashierReview', '${cashierAssignee}']]
+        .forEach(function (pair) {
+          var found = null;
+          userTasks.forEach(function (ut) { if ((ut.getAttribute('id') || '') === pair[0]) found = ut; });
+          if (!found) {
+            err('缺少三级审批节点 ' + pair[0] + '，送审流程无法按角色待办隔离', pair[0]);
+            return;
+          }
+          var a = (found.getAttribute('activiti:assignee') || '').trim();
+          if (a !== pair[1]) {
+            err('节点 ' + pair[0] + ' 的 assignee 必须为 ' + pair[1] + '（当前：' + (a || '空') + '）', pair[0]);
+          }
+        });
+
+      /* 2c) Activiti 硬规则：网关默认流不能带 conditionExpression */
+      tag('exclusiveGateway').forEach(function (gw) {
+        var defId = gw.getAttribute('default') || '';
+        if (!defId) return;
+        flows.forEach(function (f) {
+          if (f.id === defId && f.cond) err('网关默认流『' + defId + '』不能带 conditionExpression，Activiti 会拒绝部署', defId);
         });
       });
 
@@ -3383,16 +4172,45 @@ body.auth-locked .login-shell{display:flex}
       toast('发布失败：' + reasonOf(e), true);
     }
   }
+  var tplPendingAction = null;
   function ensureDesignerReady() {
-    if (!bpmnModeler) { initDesigner(); return; }
-    /* 视图从隐藏切到可见后，画布需要在可见状态下重算尺寸，否则画布空白、点节点无反应 */
-    try { bpmnModeler.get('canvas').resized(); } catch (e) {}
-    try { bpmnModeler.get('canvas').zoom('fit-viewport'); } catch (e) {}
+    var p = initDesigner();
+    return p.then(function () {
+      try { bpmnModeler.get('canvas').resized(); } catch (e) {}
+      try { bpmnModeler.get('canvas').zoom('fit-viewport'); } catch (e) {}
+      return true;
+    });
+  }
+  function confirmTemplateOverwrite() {
+    var mask = $('tpl-confirm-mask');
+    if (!mask) return Promise.resolve(true);
+    mask.classList.add('show');
+    pushDialog(mask, mask.querySelector('.confirm-box'), $('tpl-confirm-cancel'));
+    return new Promise(function (resolve) { tplPendingAction = resolve; });
+  }
+  function closeTplConfirm(ok) {
+    var mask = $('tpl-confirm-mask');
+    if (!mask || !mask.classList.contains('show')) return;
+    mask.classList.remove('show');
+    popDialog(mask);
+    var resolve = tplPendingAction; tplPendingAction = null;
+    if (resolve) resolve(!!ok);
+  }
+  function requestTemplateLoad(xmlOverride, manualReload, label) {
+    /* 首次点击串行化：等待 modeler 与初始模板导入完成后再确认/套用，避免重复 importXML */
+    return ensureDesignerReady().then(function () {
+      if (state.designer.loading) return false;
+      var confirmP = state.designer.dirty ? confirmTemplateOverwrite() : Promise.resolve(true);
+      return confirmP.then(function (ok) {
+        if (!ok) return false;
+        return loadBpmnTemplate(xmlOverride, manualReload, label, true);
+      });
+    });
   }
 
   function initDesigner() {
-    initBpmnModeler();
-    if (designerEventsBound) return;
+    var ready = initBpmnModeler();
+    if (designerEventsBound) return ready;
     designerEventsBound = true;
     var palette = $('designer-palette');
     if (palette) palette.addEventListener('click', function (e) {
@@ -3405,18 +4223,16 @@ body.auth-locked .login-shell{display:flex}
     if (fit) fit.addEventListener('click', function () { if (bpmnModeler) bpmnModeler.get('canvas').zoom('fit-viewport'); });
     var reload = $('bpmn-reload');
     if (reload) reload.addEventListener('click', function () {
-      ensureDesignerReady();           /* 确保 modeler 与画布尺寸就绪，避免隐藏视图下静默失败 */
-      loadBpmnTemplate(null, true);    /* 手动重载给出明确 toast 反馈 */
+      requestTemplateLoad(null, true, '服务端标准模板');
     });
     $$('[data-flow-tpl]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        ensureDesignerReady();
         var kind = btn.getAttribute('data-flow-tpl');
-        var label = btn.textContent.trim();
-        if (kind === 'full') loadBpmnTemplate(null, false, label);
-        else loadBpmnTemplate(FLOW_TEMPLATES[kind], false, label);
+        var label = btn.getAttribute('data-tpl-label') || btn.textContent.trim();
+        requestTemplateLoad(kind === 'full' ? null : FLOW_TEMPLATES[kind], false, label);
       });
     });
+    return ready;
   }
   function setActivitiTab(tab) {
     var design = $('activiti-tab-design');
@@ -3425,26 +4241,39 @@ body.auth-locked .login-shell{display:flex}
     design.hidden = tab !== 'design';
     runtime.hidden = tab !== 'runtime';
     $$('[data-activiti-tab]').forEach(function (btn) {
-      btn.classList.toggle('active', btn.getAttribute('data-activiti-tab') === tab);
+      var on = btn.getAttribute('data-activiti-tab') === tab;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      btn.tabIndex = on ? 0 : -1;
     });
   }
   async function activitiGet(path) {
-    var res = await fetch(approvalBase() + path, {cache: 'no-store', headers: authHeaders()});
-    if (res.status === 401) { handleUnauthorized(); throw new Error('登录已过期，请重新登录'); }
-    var body = await res.json();
-    if (!res.ok || body.code !== 200) throw new Error(body.msg || ('HTTP ' + res.status));
-    return body.data;
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 8000) : null;
+    var opts = {cache: 'no-store', headers: authHeaders()};
+    if (controller) opts.signal = controller.signal;
+    try {
+      var res = await fetch(approvalBase() + path, opts);
+      if (res.status === 401) { handleUnauthorized(); throw new Error('登录已过期，请重新登录'); }
+      var body = await res.json();
+      if (!res.ok || body.code !== 200) throw new Error(body.msg || ('HTTP ' + res.status));
+      return body.data;
+    } finally { if (timer) clearTimeout(timer); }
   }
   async function activitiPost(path, payload) {
-    var headers = {'Content-Type': 'application/json'};
-    var tk = getToken(); if (tk) headers['Authorization'] = 'Bearer ' + tk;
-    var res = await fetch(approvalBase() + path, {
-      method: 'POST', headers: headers, body: JSON.stringify(payload || {})
-    });
-    if (res.status === 401) { handleUnauthorized(); throw new Error('登录已过期，请重新登录'); }
-    var body = await res.json();
-    if (!res.ok || body.code !== 200) throw new Error(body.msg || ('HTTP ' + res.status));
-    return body.data;
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 8000) : null;
+    var headers = authHeaders();
+    headers['Content-Type'] = 'application/json';
+    var opts = {method: 'POST', headers: headers, body: JSON.stringify(payload || {})};
+    if (controller) opts.signal = controller.signal;
+    try {
+      var res = await fetch(approvalBase() + path, opts);
+      if (res.status === 401) { handleUnauthorized(); throw new Error('登录已过期，请重新登录'); }
+      var body = await res.json();
+      if (!res.ok || body.code !== 200) throw new Error(body.msg || ('HTTP ' + res.status));
+      return body.data;
+    } finally { if (timer) clearTimeout(timer); }
   }
   async function loadActivitiDefs() {
     try {
@@ -3549,21 +4378,27 @@ body.auth-locked .login-shell{display:flex}
     var h = Math.floor(mins / 60);
     return h < 24 ? ('已等待 ' + h + ' 小时') : ('已等待 ' + Math.floor(h / 24) + ' 天');
   }
-  function reviewLevelOf(name) {
-    var n = String(name || '');
-    if (/经理|managerReview/i.test(n)) return 1;
-    if (/财务|financeReview/i.test(n)) return 2;
-    if (/出纳|cashierReview/i.test(n)) return 3;
-    return 1;
+  /* 权威等级来自后端任务字段 step_order / task_def_key / is_final，禁止用任务名正则猜测 */
+  function levelOfTask(t) {
+    var n = Number(t && t.stepOrder);
+    return (n === 1 || n === 2 || n === 3) ? n : 0;
+  }
+  function isFinalTask(t) {
+    return !!(t && (t.isFinal === true || t.taskDefKey === 'cashierReview'));
   }
   function normalizeReviewTask(t) {
     var rawName = String(t.name || '人工审批');
+    var order = levelOfTask({stepOrder: t.step_order});
+    var defKey = String(t.task_def_key || '');
     return {
       taskId: String(t.task_id || t.taskId || t.id || ''),
       instanceId: String(t.instance_id || t.instanceId || t.id || ''),
       name: rawName,
-      level: reviewLevelOf(rawName),
-      stepLabel: rawName,
+      level: order,
+      stepOrder: order,
+      taskDefKey: defKey,
+      isFinal: isFinalTask({isFinal: t.is_final, taskDefKey: defKey}),
+      stepLabel: order ? ('第 ' + order + ' 级 · ' + rawName) : rawName,
       assignee: String(t.assignee || 'reviewer'),
       createdAt: String(t.created_at || t.createdAt || ''),
       businessKey: String(t.business_key || t.businessKey || t.bill_id || t.doc_no || ''),
@@ -3573,6 +4408,8 @@ body.auth-locked .login-shell{display:flex}
       amount: t.amount, total: t.total,
       seller: String(t.seller || t.invoice_seller || ''),
       category: String(t.category || ''),
+      issueDate: String(t.issue_date || ''),
+      businessToday: String(t.business_today || ''),
       rawChecks: t.ai_checks || t.failed_checks || t.checks || null,
       rawRefs: t.policy_refs || t.ai_policy_refs || t.clauses || null
     };
@@ -3628,8 +4465,9 @@ body.auth-locked .login-shell{display:flex}
       return '<button type="button" class="review-item" data-review-task="' + esc(t.taskId) + '"' +
         (t.taskId === s.selectedId ? ' aria-current="true"' : '') + '>' +
         '<span class="row"><b class="mono">' + esc(t.businessKey || t.taskId) + '</b>' +
+        (t.stepOrder ? '<span class="step-order">第 ' + t.stepOrder + ' / 3 级</span>' : '') +
         '<span class="num mono">' + esc(money(amt)) + '</span></span>' +
-        '<p>' + esc(t.seller || '销售方未归档') + ' · ' + esc(CATEGORY[t.category] || t.category || '费用类别未归档') + '</p>' +
+        '<p>' + esc(t.stepOrder ? t.stepLabel : t.name) + ' · ' + esc(t.seller || '销售方未归档') + ' · ' + esc(CATEGORY[t.category] || t.category || '费用类别未归档') + '</p>' +
         '<span class="row" style="margin-top:5px;flex-wrap:wrap">' + reviewWaitingTag() + reviewVerdictTag(t.aiVerdict) +
         '<span class="mini-note" style="margin-left:auto">' + esc(reviewWaitText(t.createdAt)) + '</span></span></button>';
     }).join('');
@@ -3669,9 +4507,23 @@ body.auth-locked .login-shell{display:flex}
     renderReviewDetail(task);
     $('review-live').textContent = task ? ('已选中 ' + (task.businessKey || task.taskId) + '，当前第 ' + task.level + ' 级（' + task.stepLabel + '），请完成审批') : '请从左侧选择待终审单据';
   }
+  function syncReviewFlowChain(task) {
+    var role = '';
+    if (task) {
+      if (task.taskDefKey === 'managerReview' || task.stepOrder === 1) role = 'manager';
+      else if (task.taskDefKey === 'financeReview' || task.stepOrder === 2) role = 'finance';
+      else if (task.taskDefKey === 'cashierReview' || task.stepOrder === 3) role = 'cashier';
+    }
+    $$('#review-flow-chain [data-flow-role]').forEach(function (el) {
+      var on = el.getAttribute('data-flow-role') === role;
+      el.classList.toggle('active', on);
+      if (on) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
+    });
+  }
   function renderReviewDetail(task) {
     var box = $('review-detail');
     if (!box) return;
+    syncReviewFlowChain(task);
     if (!task) {
       box.innerHTML = '<div class="card"><div class="tbl-empty">请选择左侧待终审单据，查看 AI 初审结论并完成人工终审。</div></div>';
       return;
@@ -3679,12 +4531,13 @@ body.auth-locked .login-shell{display:flex}
     var amount = task.total != null ? task.total : task.amount;
     box.innerHTML =
       '<div class="card">' +
-        '<div class="card-head"><h2>' + icon('cpu') + 'AI 初审结论 · 仅供参考，不作为终审结果</h2><span class="sub">AI 阶段 · 自动</span></div>' +
+        '<div class="card-head"><h2>' + icon('cpu') + 'AI 初审结论 · 仅供参考，不作为人工审批结论</h2><span class="sub">AI 阶段 · 自动</span></div>' +
         '<div class="card-body" style="background:var(--surface-2)">' +
           '<div class="verdict-box ' + (task.aiVerdict === 'pass' ? '' : task.aiVerdict) + '">' +
             '<div class="verdict-top">' + reviewVerdictTag(task.aiVerdict) + '<b class="mono">' + esc(task.businessKey || task.taskId) + '</b></div>' +
-            '<p>' + esc(task.aiSummary || 'AI 摘要尚未归档，可继续人工终审。') + '</p>' +
+            '<p>' + esc(task.aiSummary || 'AI 摘要尚未归档，可继续人工审批。') + '</p>' +
           '</div>' +
+          dateTripleHtml(task.issueDate, task.aiIssueDate || task.issueDate, task.businessToday, 'margin:0 0 12px') +
           '<div class="kv" style="margin-bottom:12px">' +
             '<div><label>销售方</label><b>' + esc(task.seller || '—') + '</b></div>' +
             '<div><label>费用类别</label><b>' + esc(CATEGORY[task.category] || task.category || '—') + '</b></div>' +
@@ -3696,12 +4549,12 @@ body.auth-locked .login-shell{display:flex}
         '</div>' +
       '</div>' +
       '<div class="card" style="margin-top:16px">' +
-        '<div class="form-section-head"><span class="sec-no human">2</span>' + esc(task.stepLabel) + '<span class="sec-hint">第 ' + task.level + ' / 3 级 · 审批人 ' + esc(task.assignee) + (task.level === 3 ? ' · 最终审批' : ' · 通过后流转下一级') + '</span></div>' +
+        '<div class="form-section-head"><span class="sec-no human">2</span>' + esc(task.stepLabel) + '<span class="sec-hint">第 ' + task.level + ' / 3 级 · 审批人 ' + esc(task.assignee) + (task.isFinal ? ' · 最终审批' : ' · 通过后流转下一级') + '</span></div>' +
         '<div class="card-body">' +
-          '<div class="field"><label class="review-field-label">终审结论<span class="req">*</span></label>' +
-            '<div id="review-decision-group" role="radiogroup" aria-label="终审结论" aria-required="true">' +
+          '<div class="field"><label class="review-field-label">人工结论<span class="req">*</span></label>' +
+            '<div id="review-decision-group" role="radiogroup" aria-label="人工结论" aria-required="true">' +
               '<button type="button" class="review-option approve" role="radio" aria-checked="false" tabindex="0" data-decision="approve">' +
-                '<b>通过</b><span>确认符合制度。本级通过后' + (task.level === 3 ? '完成最终审批并回写' : '流转到下一级审批') + '。</span></button>' +
+                '<b>通过</b><span>确认符合制度。本级通过后' + (task.isFinal ? '完成最终审批并回写' : '流转到下一级审批') + '。</span></button>' +
               '<button type="button" class="review-option reject" role="radio" aria-checked="false" tabindex="-1" data-decision="reject">' +
                 '<b>驳回</b><small>本级驳回，流程立即终止，须填写驳回意见。</small></button>' +
             '</div>' +
@@ -3730,7 +4583,7 @@ body.auth-locked .login-shell{display:flex}
   async function loadReviewReport(task) {
     var seq = ++state.review.reportSeq, box = $('review-ai-report');
     if (!box) return;
-    function render(checks, refs) {
+    function render(checks, refs, hit) {
       var raw = Array.isArray(checks) ? checks : [];
       var html = raw.length ? raw.map(function (c, i) {
         var ok = c.passed === true || c.ok === true || c.severity === 'pass';
@@ -3748,13 +4601,19 @@ body.auth-locked .login-shell{display:flex}
       } else {
         html += '<div class="source"><b>制度引用</b>本次未命中具体制度条款。</div>';
       }
+      html += dateTripleHtml(
+        (hit && (hit.issue_date || hit.invoice_issue_date)) || task.issueDate,
+        (hit && hit.ai_issue_date) || (hit && hit.issue_date) || task.aiIssueDate || task.issueDate,
+        (hit && (hit.business_today || (hit.evidence && hit.evidence.today))) || task.businessToday,
+        'margin:10px 0 0');
       box.innerHTML = html;
     }
     function archived() {
-      return '<div class="notice warn">AI 报告尚未归档，仅展示任务摘要；不影响人工终审。' +
-        '<button type="button" class="btn sm" style="margin-left:8px" data-review-report-retry>重试</button></div>';
+      return '<div class="notice warn">AI 报告尚未归档，仅展示任务摘要；不影响人工审批。' +
+        '<button type="button" class="btn sm" style="margin-left:8px" data-review-report-retry>重试</button></div>' +
+        dateTripleHtml(task.issueDate, task.aiIssueDate || task.issueDate, task.businessToday, 'margin:8px 0 0');
     }
-    if (task.rawChecks || task.rawRefs) { render(task.rawChecks, task.rawRefs); return; }
+    if (task.rawChecks || task.rawRefs) { render(task.rawChecks, task.rawRefs, null); return; }
     if (!task.businessKey) { box.innerHTML = archived(); return; }
     if (state.reviewReportAbort) { try { state.reviewReportAbort.abort(); } catch (e) {} }
     try {
@@ -3766,7 +4625,7 @@ body.auth-locked .login-shell{display:flex}
         if (k && (k === task.businessKey || k.indexOf(task.businessKey) >= 0)) { hit = items[i]; break; }
       }
       if (!hit) { box.innerHTML = archived(); return; }
-      render(hit.failed_checks || hit.checks || [], hit.policy_refs || []);
+      render(hit.failed_checks || hit.checks || [], hit.policy_refs || [], hit);
     } catch (e) {
       if (seq !== state.review.reportSeq || state.review.selectedId !== task.taskId) return;
       box.innerHTML = archived() + '<div class="mini-note" style="margin-top:6px">加载失败：' + esc(reasonOf(e)) + '</div>';
@@ -3821,21 +4680,18 @@ body.auth-locked .login-shell{display:flex}
     var title = $('review-confirm-title'), desc = $('review-confirm-desc'), ok = $('review-confirm-ok');
     if (title) title.textContent = isApprove ? '确认通过该单据？' : '确认驳回该单据？';
     if (desc) desc.textContent = '业务编号 ' + (task ? (task.businessKey || task.taskId) : '') + '。' +
-      (isApprove ? '通过后' : '驳回后') + '结果将回写单据并写入审核历史，请确认终审结论与意见。';
+      (isApprove
+        ? (task && task.isFinal ? '终审通过后完成审批并回写单据与审核历史。' : '本级通过后流转下一级审批，结果将回写单据并写入审核历史。')
+        : '驳回后流程终止，结果将回写单据并写入审核历史。') + '请确认结论与意见。';
     if (ok) { ok.textContent = isApprove ? '确认通过' : '确认驳回'; ok.className = isApprove ? 'btn primary' : 'btn danger'; }
     mask.classList.add('show');
-    mask.setAttribute('aria-hidden', 'false');
-    setTimeout(function () { var b = $('review-confirm-cancel'); if (b) b.focus(); }, 0);
+    pushDialog(mask, mask.querySelector('.confirm-box'), $('review-confirm-cancel'));
   }
   function closeReviewConfirm() {
     var mask = $('review-confirm-mask');
     if (!mask || !mask.classList.contains('show')) return;
     mask.classList.remove('show');
-    mask.setAttribute('aria-hidden', 'true');
-    if (reviewFocusReturn && typeof reviewFocusReturn.focus === 'function') {
-      try { reviewFocusReturn.focus(); } catch (e) {}
-    }
-    reviewFocusReturn = null;
+    popDialog(mask);
   }
   function onReviewSubmitClick() {
     var s = state.review;
@@ -3871,7 +4727,7 @@ body.auth-locked .login-shell{display:flex}
         {decision: s.decision, note: note});
       var word;
       if (s.decision === 'reject') word = '已驳回（流程终止）';
-      else word = task.level === 3 ? '已通过（终审完成）' : '本级通过，流转下一级';
+      else word = isFinalTask(task) ? '已通过（终审完成并回写）' : '本级通过，流转下一级';
       s.items = s.items.filter(function (x) { return x.taskId !== task.taskId; });
       s.selectedId = ''; s.decision = '';
       state.bills.dirty = true; state.history.dirty = true;
@@ -4261,18 +5117,8 @@ body.auth-locked .login-shell{display:flex}
   $('review-confirm-cancel').addEventListener('click', closeReviewConfirm);
   $('review-confirm-ok').addEventListener('click', function () { closeReviewConfirm(); submitReview(); });
   $('review-confirm-mask').addEventListener('click', function (e) { if (e.target === this) closeReviewConfirm(); });
+  /* 审核确认框的 Esc / Tab 由统一对话框栈处理；这里仅处理结论单选组的方向键 */
   document.addEventListener('keydown', function (e) {
-    var mask = $('review-confirm-mask');
-    if (mask && mask.classList.contains('show')) {
-      if (e.key === 'Escape') { e.preventDefault(); closeReviewConfirm(); return; }
-      if (e.key === 'Tab') {
-        var items = $$('#review-confirm-mask button');
-        if (!items.length) return;
-        if (e.shiftKey && document.activeElement === items[0]) { e.preventDefault(); items[items.length - 1].focus(); }
-        else if (!e.shiftKey && document.activeElement === items[items.length - 1]) { e.preventDefault(); items[0].focus(); }
-      }
-      return;
-    }
     var group = e.target && e.target.closest ? e.target.closest('#review-decision-group') : null;
     if (!group) return;
     var opts = $$('#review-decision-group .review-option');
@@ -4326,7 +5172,6 @@ body.auth-locked .login-shell{display:flex}
   });
   $('drawer-close').addEventListener('click', closeDrawer);
   $('drawer-mask').addEventListener('click', closeDrawer);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawer(); });
   $('btn-drawer-audit').addEventListener('click', function () { runAudit(); });
   $('btn-drawer-flow').addEventListener('click', function () {
     closeDrawer(); go('flow');
@@ -4512,7 +5357,55 @@ body.auth-locked .login-shell{display:flex}
         exp.textContent = open ? '收起' : exp.getAttribute('data-label');
       }
     }
+    var resend = e.target.closest ? e.target.closest('[data-bill-resend]') : null;
+    if (resend) { resubmitStart(resend.getAttribute('data-bill-resend')); return; }
   });
+
+  /* ---------------------- 审批规则视图与抽屉事件 ---------------------- */
+  $('rules-refresh').addEventListener('click', function () { loadApprovalRules(); toast('审批规则已刷新'); });
+  $('rules-new').addEventListener('click', function () { openRuleDrawer(null); });
+  $('rules-page-prev').addEventListener('click', function () {
+    if (state.rules.page > 1) { state.rules.page -= 1; renderRules(); }
+  });
+  $('rules-page-next').addEventListener('click', function () {
+    var tp = Math.max(1, Math.ceil(state.rules.items.length / state.rules.size));
+    if (state.rules.page < tp) { state.rules.page += 1; renderRules(); }
+  });
+  $('rules-rows').addEventListener('click', function (e) {
+    var edit = e.target.closest ? e.target.closest('[data-rule-edit]') : null;
+    if (edit) { var r = findRuleById(edit.getAttribute('data-rule-edit')); if (r) openRuleDrawer(r); return; }
+    var toggle = e.target.closest ? e.target.closest('[data-rule-toggle]') : null;
+    if (toggle) { toggleRule(toggle.getAttribute('data-rule-toggle')); return; }
+    var del = e.target.closest ? e.target.closest('[data-rule-delete]') : null;
+    if (del) { deleteRule(del.getAttribute('data-rule-delete')); }
+  });
+  $('rule-drawer-close').addEventListener('click', closeRuleDrawer);
+  $('rule-drawer-mask').addEventListener('click', closeRuleDrawer);
+  $('rule-cancel').addEventListener('click', closeRuleDrawer);
+  $('rule-save').addEventListener('click', saveRule);
+  $('rule-enabled').addEventListener('click', function () {
+    setRuleEnabledUi(this.getAttribute('aria-checked') !== 'true');
+    updateRuleLivePreview();
+  });
+  ['rule-manager', 'rule-finance', 'rule-cashier'].forEach(function (id) {
+    $(id).addEventListener('input', function () { updateRuleChainPreview(); updateRuleLivePreview(); });
+  });
+  ['rule-name', 'rule-category', 'rule-department', 'rule-min', 'rule-max', 'rule-priority'].forEach(function (id) {
+    $(id).addEventListener('change', updateRuleLivePreview);
+    $(id).addEventListener('input', function () {
+      ruleFieldErr(id + '-err', '');
+      updateRuleLivePreview();
+    });
+  });
+  $('sim-run').addEventListener('click', runRuleSimulation);
+  ['sim-amount'].forEach(function (id) {
+    $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') runRuleSimulation(); });
+  });
+
+  /* ---------------------- 模板覆盖确认框事件 ---------------------- */
+  $('tpl-confirm-cancel').addEventListener('click', function () { closeTplConfirm(false); });
+  $('tpl-confirm-ok').addEventListener('click', function () { closeTplConfirm(true); });
+  $('tpl-confirm-mask').addEventListener('click', function (e) { if (e.target === this) closeTplConfirm(false); });
 
   /* ---------------------- 启动 ---------------------- */
   async function boot() {
@@ -4522,7 +5415,6 @@ body.auth-locked .login-shell{display:flex}
     renderAll();
     resetBillForm();
     renderFlowDefs();
-    initDesigner();
     setActivitiTab('design');
     loadActivitiDefs();
     loadActivitiTasks();

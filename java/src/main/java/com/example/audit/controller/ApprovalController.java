@@ -21,20 +21,30 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/approval")
 public class ApprovalController {
+
+    /** 兜底规则保留优先级：不可删除、不可停用、不可由其它规则占用。 */
+    private static final int FALLBACK_PRIORITY = -999;
+    private static final Set<String> ASSIGNEE_ROLES = new HashSet<String>(
+            Arrays.asList("manager", "finance", "cashier", "admin"));
 
     private final RuntimeService runtimeService;
     private final TaskService taskService;
@@ -99,7 +109,7 @@ public class ApprovalController {
         String category = str(variables.get("category"));
         String department = str(variables.get("department"));
         double amount = dbl(variables.get("amount"));
-        assignApprovers(variables, category, department, amount);
+        Object matchedRuleId = assignApprovers(variables, category, department, amount);
 
         String businessKey = String.valueOf(payload.getOrDefault("business_key", payload.getOrDefault("invoice_id", "")));
         // 重新送审：单据进入审核中，清掉上一次的驳回标记，但保留 ai_audit_result 历史。
@@ -118,19 +128,21 @@ public class ApprovalController {
         data.put("business_key", businessKey);
         data.put("definition_id", instance.getProcessDefinitionId());
         data.put("approvers", approversOf(variables));
+        data.put("matched_rule_id", matchedRuleId == null ? "" : matchedRuleId);
         return ApiResult.ok(data, "approval-start").toMap();
     }
 
     /**
      * 三级审批人指派：从 approval_rule 匹配一条规则，把 manager/finance/cashier 三级
-     * assignee 写入流程变量。匹配优先级：金额区间命中 > 类别精确匹配 > 部门精确匹配，
-     * 取 priority 最大的一条；无命中时用 priority 最小的兜底规则。
+     * 命中语义：WHERE enabled=1 ORDER BY priority DESC，逐条判断后取第一条命中（非「金额区间优先」）。
+     * category/department 空串=通配；min_amount/max_amount 为 NULL=无界且含边界；
+     * 命中规则的三个 assignee 写入流程变量供 BPMN ${...Assignee} 使用，无命中时回退 manager/finance/cashier。
      */
-    private void assignApprovers(Map<String, Object> variables, String category, String department, double amount) {
+    private Object assignApprovers(Map<String, Object> variables, String category, String department, double amount) {
         Map<String, Object> matched = null;
         try {
             List<Map<String, Object>> rules = jdbcTemplate.queryForList(
-                    "SELECT manager_assignee, finance_assignee, cashier_assignee, category, department, " +
+                    "SELECT rule_id, manager_assignee, finance_assignee, cashier_assignee, category, department, " +
                             "min_amount, max_amount, priority FROM approval_rule WHERE enabled=1 ORDER BY priority DESC");
             for (Map<String, Object> rule : rules) {
                 String rCat = str(rule.get("category"));
@@ -156,6 +168,7 @@ public class ApprovalController {
         variables.put("managerAssignee", manager.isEmpty() ? "manager" : manager);
         variables.put("financeAssignee", finance.isEmpty() ? "finance" : finance);
         variables.put("cashierAssignee", cashier.isEmpty() ? "cashier" : cashier);
+        return matched == null ? null : matched.get("rule_id");
     }
 
     private Map<String, Object> approversOf(Map<String, Object> variables) {
@@ -195,26 +208,329 @@ public class ApprovalController {
                             "manager_assignee, finance_assignee, cashier_assignee, enabled, priority " +
                             "FROM approval_rule ORDER BY priority DESC, rule_id ASC");
             for (Map<String, Object> row : rows) {
-                Map<String, Object> item = new LinkedHashMap<>();
-                item.put("rule_id", row.get("rule_id"));
-                item.put("rule_name", nullToEmpty(row.get("rule_name")));
-                item.put("category", nullToEmpty(row.get("category")));
-                item.put("department", nullToEmpty(row.get("department")));
-                item.put("min_amount", row.get("min_amount"));
-                item.put("max_amount", row.get("max_amount"));
-                item.put("manager_assignee", nullToEmpty(row.get("manager_assignee")));
-                item.put("finance_assignee", nullToEmpty(row.get("finance_assignee")));
-                item.put("cashier_assignee", nullToEmpty(row.get("cashier_assignee")));
-                item.put("enabled", row.get("enabled"));
-                item.put("priority", row.get("priority"));
-                items.add(item);
+                items.add(publicRule(row));
             }
         } catch (Exception ignored) {
             // approval_rule 表不存在：返回空列表
         }
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("rules", items);
+        data.put("departments", collectDepartments(items));
         return ApiResult.ok(data, "approval-rules").toMap();
+    }
+
+    /** 部门候选值：department 表（若存在）+ approval_rule.department 去重，过滤空值。 */
+    private List<String> collectDepartments(List<Map<String, Object>> rules) {
+        Set<String> names = new LinkedHashSet<String>();
+        for (Map<String, Object> rule : rules) {
+            String d = str(rule.get("department"));
+            if (!d.isEmpty()) names.add(d);
+        }
+        // department 表可能未建，或列名不同；逐个尝试，任何异常都忽略，不阻断规则列表
+        String[] columns = {"department", "name", "department_name"};
+        for (String column : columns) {
+            try {
+                List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                        "SELECT " + column + " AS department FROM department");
+                for (Map<String, Object> row : rows) {
+                    String d = str(row.get("department"));
+                    if (!d.isEmpty()) names.add(d);
+                }
+                break;
+            } catch (Exception ignored) {
+                // 表不存在或列名不匹配：尝试下一个候选列
+            }
+        }
+        List<String> departments = new ArrayList<String>(names);
+        Collections.sort(departments);
+        return departments;
+    }
+
+    /** 规则统一出参（GET rules 与新增/编辑回显共用）。 */
+    private static Map<String, Object> publicRule(Map<String, Object> row) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("rule_id", row.get("rule_id"));
+        item.put("rule_name", nullToEmpty(row.get("rule_name")));
+        item.put("category", nullToEmpty(row.get("category")));
+        item.put("department", nullToEmpty(row.get("department")));
+        item.put("min_amount", row.get("min_amount"));
+        item.put("max_amount", row.get("max_amount"));
+        item.put("manager_assignee", nullToEmpty(row.get("manager_assignee")));
+        item.put("finance_assignee", nullToEmpty(row.get("finance_assignee")));
+        item.put("cashier_assignee", nullToEmpty(row.get("cashier_assignee")));
+        item.put("enabled", toInt(row.get("enabled")));
+        item.put("priority", row.get("priority"));
+        return item;
+    }
+
+    /** 仅管理员可写审批规则；校验失败直接返回 ApiResult.error 信封。 */
+    private static Map<String, Object> requireAdmin(
+            Map<String, String> currentUser, String requestId) {
+        if (currentUser == null || !"admin".equals(str(currentUser.get("role")))) {
+            return ApiResult.error("无权限：仅管理员可编辑审批规则", requestId).toMap();
+        }
+        return null;
+    }
+
+    /** 新增审批规则（POST 风格，避开 CORS 仅允许 GET/POST/OPTIONS 的限制）。 */
+    @PostMapping("/rules")
+    public Map<String, Object> createRule(
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestAttribute(value = "currentUser", required = false) Map<String, String> currentUser) {
+        Map<String, Object> denied = requireAdmin(currentUser, "approval-rule-create");
+        if (denied != null) return denied;
+        Map<String, Object> payload = body == null ? new LinkedHashMap<>() : new LinkedHashMap<>(body);
+        if (!payload.containsKey("priority")) payload.put("priority", 0);
+        if (!payload.containsKey("enabled")) payload.put("enabled", 1);
+        Map<String, Object> normalized = new LinkedHashMap<>();
+        String err = normalizeRule(payload, normalized);
+        if (err != null) return ApiResult.error(err, "approval-rule-create").toMap();
+        if (toInt(normalized.get("priority")) == FALLBACK_PRIORITY) {
+            return ApiResult.error("禁止将规则优先级设为 -999（兜底规则保留值）", "approval-rule-create").toMap();
+        }
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO approval_rule (rule_name, category, department, min_amount, max_amount, " +
+                            "manager_assignee, finance_assignee, cashier_assignee, enabled, priority) " +
+                            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    normalized.get("rule_name"), normalized.get("category"), normalized.get("department"),
+                    normalized.get("min_amount"), normalized.get("max_amount"),
+                    normalized.get("manager_assignee"), normalized.get("finance_assignee"),
+                    normalized.get("cashier_assignee"), normalized.get("enabled"), normalized.get("priority"));
+            Number id = jdbcTemplate.queryForObject("SELECT LAST_INSERT_ID()", Number.class);
+            normalized.put("rule_id", id == null ? null : id.longValue());
+            return ApiResult.ok(normalized, "approval-rule-create").toMap();
+        } catch (Exception ex) {
+            return ApiResult.error("新增审批规则失败：" + ex.getMessage(), "approval-rule-create").toMap();
+        }
+    }
+
+    /** 编辑审批规则：支持部分字段更新（未传字段沿用原值）。 */
+    @PostMapping("/rules/{ruleId}/update")
+    public Map<String, Object> updateRule(
+            @PathVariable long ruleId,
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestAttribute(value = "currentUser", required = false) Map<String, String> currentUser) {
+        Map<String, Object> denied = requireAdmin(currentUser, "approval-rule-update");
+        if (denied != null) return denied;
+        Map<String, Object> existing = findRule(ruleId);
+        if (existing == null) return ApiResult.error("规则不存在：" + ruleId, "approval-rule-update").toMap();
+        Map<String, Object> merged = new LinkedHashMap<>(existing);
+        if (body != null) merged.putAll(body);
+        Map<String, Object> normalized = new LinkedHashMap<>();
+        String err = normalizeRule(merged, normalized);
+        if (err != null) return ApiResult.error(err, "approval-rule-update").toMap();
+        int oldPriority = toInt(existing.get("priority"));
+        int newPriority = toInt(normalized.get("priority"));
+        if (oldPriority == FALLBACK_PRIORITY) {
+            if (newPriority != FALLBACK_PRIORITY) {
+                return ApiResult.error("兜底规则的 priority 不可修改", "approval-rule-update").toMap();
+            }
+        } else if (newPriority == FALLBACK_PRIORITY) {
+            return ApiResult.error("禁止将规则 priority 改成 -999", "approval-rule-update").toMap();
+        }
+        int oldEnabled = toInt(existing.get("enabled"));
+        int newEnabled = toInt(normalized.get("enabled"));
+        if (oldEnabled == 1 && newEnabled == 0 && enabledRuleCount() <= 1) {
+            return ApiResult.error("不能停用最后一条启用规则", "approval-rule-update").toMap();
+        }
+        try {
+            jdbcTemplate.update(
+                    "UPDATE approval_rule SET rule_name=?, category=?, department=?, min_amount=?, max_amount=?, " +
+                            "manager_assignee=?, finance_assignee=?, cashier_assignee=?, enabled=?, priority=? " +
+                            "WHERE rule_id=?",
+                    normalized.get("rule_name"), normalized.get("category"), normalized.get("department"),
+                    normalized.get("min_amount"), normalized.get("max_amount"),
+                    normalized.get("manager_assignee"), normalized.get("finance_assignee"),
+                    normalized.get("cashier_assignee"), normalized.get("enabled"),
+                    normalized.get("priority"), ruleId);
+            normalized.put("rule_id", ruleId);
+            return ApiResult.ok(normalized, "approval-rule-update").toMap();
+        } catch (Exception ex) {
+            return ApiResult.error("编辑审批规则失败：" + ex.getMessage(), "approval-rule-update").toMap();
+        }
+    }
+
+    /** 删除审批规则：兜底规则与最后一条启用规则不可删除。 */
+    @PostMapping("/rules/{ruleId}/delete")
+    public Map<String, Object> deleteRule(
+            @PathVariable long ruleId,
+            @RequestAttribute(value = "currentUser", required = false) Map<String, String> currentUser) {
+        Map<String, Object> denied = requireAdmin(currentUser, "approval-rule-delete");
+        if (denied != null) return denied;
+        Map<String, Object> existing = findRule(ruleId);
+        if (existing == null) return ApiResult.error("规则不存在：" + ruleId, "approval-rule-delete").toMap();
+        if (toInt(existing.get("priority")) == FALLBACK_PRIORITY) {
+            return ApiResult.error("兜底规则不可删除", "approval-rule-delete").toMap();
+        }
+        if (toInt(existing.get("enabled")) == 1 && enabledRuleCount() <= 1) {
+            return ApiResult.error("不能删除最后一条启用规则", "approval-rule-delete").toMap();
+        }
+        try {
+            jdbcTemplate.update("DELETE FROM approval_rule WHERE rule_id=?", ruleId);
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("rule_id", ruleId);
+            return ApiResult.ok(data, "approval-rule-delete").toMap();
+        } catch (Exception ex) {
+            return ApiResult.error("删除审批规则失败：" + ex.getMessage(), "approval-rule-delete").toMap();
+        }
+    }
+
+    /** 启停审批规则：body 可传 enabled=0/1 指定目标状态，否则按当前状态翻转。 */
+    @PostMapping("/rules/{ruleId}/toggle")
+    public Map<String, Object> toggleRule(
+            @PathVariable long ruleId,
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestAttribute(value = "currentUser", required = false) Map<String, String> currentUser) {
+        Map<String, Object> denied = requireAdmin(currentUser, "approval-rule-toggle");
+        if (denied != null) return denied;
+        Map<String, Object> existing = findRule(ruleId);
+        if (existing == null) return ApiResult.error("规则不存在：" + ruleId, "approval-rule-toggle").toMap();
+        int currentEnabled = toInt(existing.get("enabled"));
+        Map<String, Object> payload = body == null ? new LinkedHashMap<>() : body;
+        int targetEnabled;
+        if (payload.containsKey("enabled")) {
+            Integer parsed = parseEnabled(payload.get("enabled"));
+            if (parsed == null) return ApiResult.error("enabled 必须为 0 或 1", "approval-rule-toggle").toMap();
+            targetEnabled = parsed;
+        } else {
+            targetEnabled = currentEnabled == 1 ? 0 : 1;
+        }
+        if (toInt(existing.get("priority")) == FALLBACK_PRIORITY && targetEnabled == 0) {
+            return ApiResult.error("兜底规则不可停用", "approval-rule-toggle").toMap();
+        }
+        if (targetEnabled == 0 && currentEnabled == 1 && enabledRuleCount() <= 1) {
+            return ApiResult.error("不能停用最后一条启用规则", "approval-rule-toggle").toMap();
+        }
+        try {
+            jdbcTemplate.update("UPDATE approval_rule SET enabled=? WHERE rule_id=?", targetEnabled, ruleId);
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("rule_id", ruleId);
+            data.put("enabled", targetEnabled);
+            return ApiResult.ok(data, "approval-rule-toggle").toMap();
+        } catch (Exception ex) {
+            return ApiResult.error("启停审批规则失败：" + ex.getMessage(), "approval-rule-toggle").toMap();
+        }
+    }
+
+    private Map<String, Object> findRule(long ruleId) {
+        try {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT rule_id, rule_name, category, department, min_amount, max_amount, " +
+                            "manager_assignee, finance_assignee, cashier_assignee, enabled, priority " +
+                            "FROM approval_rule WHERE rule_id=?", ruleId);
+            return rows.isEmpty() ? null : rows.get(0);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private int enabledRuleCount() {
+        Number count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM approval_rule WHERE enabled=1", Number.class);
+        return count == null ? 0 : count.intValue();
+    }
+
+    /**
+     * 规则字段校验与归一化：空串金额归一化为 null（绝不写成 0，否则上限 0 会拒绝所有正金额）；
+     * category/department 空串或 null 表示通配；priority 限整数 -9999~9999；enabled 限 0/1。
+     * 返回 null 表示校验通过，否则返回中文错误提示。
+     */
+    private static String normalizeRule(Map<String, Object> payload, Map<String, Object> out) {
+        String ruleName = str(payload.get("rule_name"));
+        if (ruleName.isEmpty()) return "规则名称不能为空";
+        out.put("rule_name", ruleName);
+        out.put("category", str(payload.get("category")));
+        out.put("department", str(payload.get("department")));
+
+        String manager = str(payload.get("manager_assignee"));
+        String finance = str(payload.get("finance_assignee"));
+        String cashier = str(payload.get("cashier_assignee"));
+        if (manager.isEmpty() || finance.isEmpty() || cashier.isEmpty()) {
+            return "部门经理、财务、出纳三级审批人均不能为空";
+        }
+        if (!ASSIGNEE_ROLES.contains(manager) || !ASSIGNEE_ROLES.contains(finance)
+                || !ASSIGNEE_ROLES.contains(cashier)) {
+            return "三级审批人必须属于 manager/finance/cashier/admin";
+        }
+        out.put("manager_assignee", manager);
+        out.put("finance_assignee", finance);
+        out.put("cashier_assignee", cashier);
+
+        Double min;
+        Double max;
+        try {
+            min = parseAmount(payload.get("min_amount"));
+            max = parseAmount(payload.get("max_amount"));
+        } catch (IllegalArgumentException ex) {
+            return ex.getMessage();
+        }
+        if (min != null && max != null && min > max) {
+            return "min_amount 不能大于 max_amount";
+        }
+        out.put("min_amount", min);
+        out.put("max_amount", max);
+
+        Integer priority = parsePriority(payload.get("priority"));
+        if (priority == null || priority < -9999 || priority > 9999) {
+            return "priority 必须为 -9999~9999 的整数";
+        }
+        out.put("priority", priority);
+
+        Integer enabled = parseEnabled(payload.get("enabled"));
+        if (enabled == null) return "enabled 必须为 0 或 1";
+        out.put("enabled", enabled);
+        return null;
+    }
+
+    /** 金额解析："" / null / 空白 → null（无界），其它非法值抛异常。 */
+    private static Double parseAmount(Object value) {
+        if (value == null) return null;
+        String s = String.valueOf(value).trim();
+        if (s.isEmpty()) return null;
+        try {
+            return Double.valueOf(s);
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("金额格式非法：" + s);
+        }
+    }
+
+    private static Integer parsePriority(Object value) {
+        if (value == null) return null;
+        if (value instanceof Number) {
+            double d = ((Number) value).doubleValue();
+            if (d != Math.rint(d)) return null;
+            return (int) d;
+        }
+        String s = String.valueOf(value).trim();
+        if (s.isEmpty()) return null;
+        try {
+            return new BigDecimal(s).intValueExact();
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static Integer parseEnabled(Object value) {
+        if (value == null) return null;
+        if (value instanceof Boolean) return ((Boolean) value) ? 1 : 0;
+        String s = String.valueOf(value).trim();
+        if ("0".equals(s)) return 0;
+        if ("1".equals(s)) return 1;
+        return null;
+    }
+
+    private static int toInt(Object value) {
+        if (value instanceof Boolean) return ((Boolean) value) ? 1 : 0;
+        if (value instanceof Number) return ((Number) value).intValue();
+        if (value != null) {
+            String s = String.valueOf(value).trim();
+            if ("true".equalsIgnoreCase(s)) return 1;
+            if ("false".equalsIgnoreCase(s)) return 0;
+            try { return Integer.parseInt(s); }
+            catch (NumberFormatException ignored) { return 0; }
+        }
+        return 0;
     }
 
     /**
@@ -285,12 +601,19 @@ public class ApprovalController {
             query = query.taskAssignee(role);
         }
         for (Task task : query.list()) {
+            String defKey = task.getTaskDefinitionKey() == null ? "" : task.getTaskDefinitionKey();
+            Integer stepOrder = stepOrderOf(defKey);
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("task_id", task.getId());
             item.put("instance_id", task.getProcessInstanceId());
             item.put("name", task.getName());
             item.put("assignee", task.getAssignee());
             item.put("created_at", task.getCreateTime());
+            // 权威审批级别字段：替代前端用任务名正则猜测审批级别
+            item.put("step_order", stepOrder);
+            item.put("task_def_key", defKey);
+            item.put("is_final", "cashierReview".equals(defKey));
+            item.put("level_label", stepOrder == null ? "" : "第 " + stepOrder + "/3 级");
             enrichTask(item, task.getProcessInstanceId());
             items.add(item);
         }
@@ -299,6 +622,14 @@ public class ApprovalController {
         data.put("viewer", currentUser == null ? null : currentUser.get("username"));
         data.put("viewer_role", role);
         return ApiResult.ok(data, "approval-tasks").toMap();
+    }
+
+    /** BPMN 任务定义键 → 审批级别；旧流程或未知定义返回 null，安全降级。 */
+    private static Integer stepOrderOf(String defKey) {
+        if ("managerReview".equals(defKey)) return 1;
+        if ("financeReview".equals(defKey)) return 2;
+        if ("cashierReview".equals(defKey)) return 3;
+        return null;
     }
 
     /**
@@ -371,12 +702,13 @@ public class ApprovalController {
         item.put("total", toDouble(bill.get("total")));
         item.put("seller", nullToEmpty(bill.get("seller")));
         item.put("category", nullToEmpty(bill.get("category")));
+        item.put("department", nullToEmpty(bill.get("department")));
     }
 
     private Map<String, Object> queryBill(String billId) {
         try {
             List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                    "SELECT bill_id, seller, category, amount, total FROM invoice_bill WHERE bill_id=?", billId);
+                    "SELECT bill_id, seller, category, department, amount, total FROM invoice_bill WHERE bill_id=?", billId);
             return rows.isEmpty() ? null : rows.get(0);
         } catch (Exception ignored) {
             return null;

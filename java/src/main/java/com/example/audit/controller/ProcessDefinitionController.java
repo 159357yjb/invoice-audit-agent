@@ -232,31 +232,4 @@ public class ProcessDefinitionController {
         }
     }
 
-    private String toBpmn(String processKey, String name, Map<String, Object> payload) {
-        String assignee = String.valueOf(payload.getOrDefault("assignee", "reviewer"));
-        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
-                "<definitions xmlns=\"http://www.omg.org/spec/BPMN/20100524/MODEL\"\n" +
-                " xmlns:activiti=\"http://activiti.org/bpmn\"\n" +
-                " xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n" +
-                " targetNamespace=\"http://example.com/invoice-audit\">\n" +
-                " <process id=\"" + processKey + "\" name=\"" + escapeXml(name) + "\" isExecutable=\"true\">\n" +
-                "  <startEvent id=\"start\"/><sequenceFlow id=\"flowStart\" sourceRef=\"start\" targetRef=\"aiReview\"/>\n" +
-                "  <serviceTask id=\"aiReview\" name=\"AI 自动审核\" activiti:class=\"com.example.audit.delegate.AiReviewDelegate\"/>\n" +
-                "  <sequenceFlow id=\"flowAiToManual\" sourceRef=\"aiReview\" targetRef=\"manualReview\"/>\n" +
-                "  <userTask id=\"manualReview\" name=\"人工终审\" activiti:assignee=\"" + escapeXml(assignee) + "\"/>\n" +
-                "  <sequenceFlow id=\"flowManualToGateway\" sourceRef=\"manualReview\" targetRef=\"humanGateway\"/>\n" +
-                "  <exclusiveGateway id=\"humanGateway\" name=\"人工结论分支\" default=\"flowHumanReject\"/>\n" +
-                "  <sequenceFlow id=\"flowHumanApprove\" sourceRef=\"humanGateway\" targetRef=\"recordPass\"><conditionExpression xsi:type=\"tFormalExpression\">${decision == 'approve'}</conditionExpression></sequenceFlow>\n" +
-                "  <sequenceFlow id=\"flowHumanReject\" sourceRef=\"humanGateway\" targetRef=\"recordReject\"/>\n" +
-                "  <serviceTask id=\"recordPass\" name=\"记录人工通过\" activiti:class=\"com.example.audit.delegate.RecordResultDelegate\"/>\n" +
-                "  <sequenceFlow id=\"flowPassEnd\" sourceRef=\"recordPass\" targetRef=\"endApproved\"/>\n" +
-                "  <serviceTask id=\"recordReject\" name=\"记录人工驳回\" activiti:class=\"com.example.audit.delegate.RecordResultDelegate\"/>\n" +
-                "  <sequenceFlow id=\"flowRejectEnd\" sourceRef=\"recordReject\" targetRef=\"endRejected\"/>\n" +
-                "  <endEvent id=\"endApproved\"/><endEvent id=\"endRejected\"/>\n" +
-                " </process>\n</definitions>\n";
-    }
-
-    private String escapeXml(String value) {
-        return value.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;");
-    }
 }
